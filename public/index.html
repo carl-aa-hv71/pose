@@ -46,9 +46,23 @@ button:focus-visible,[data-k]:focus-visible{outline:3px solid var(--acc);outline
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 
 
-header{display:flex;align-items:center;gap:6px;padding:8px 0 2px}
+header{display:flex;align-items:center;gap:6px;padding:8px 0 2px;position:relative}
+.hic{display:flex;gap:2px;margin-left:auto}
+button.ic{width:42px;min-height:42px;padding:0;border-radius:50%;background:transparent;color:#d9d3c9;opacity:.62;display:grid;place-items:center;transition:opacity .15s,background .15s}
+button.ic:hover,button.ic:active,button.ic.open{opacity:1;background:#ffffff14}
+#saymenu{position:absolute;right:0;top:100%;z-index:12;background:#1d1713f2;border:1px solid #ffffff1f;border-radius:14px;padding:6px;box-shadow:0 14px 34px #000c;display:flex;flex-direction:column;min-width:220px;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+#saymenu[hidden]{display:none}
+#saymenu button{background:transparent;text-align:left;min-height:40px;border-radius:9px;font-size:15px;color:var(--ink)}
+#saymenu button:active,#saymenu button:hover{background:#ffffff14}
+button.lnk{background:transparent;color:var(--dim);font-size:14px;text-decoration:underline;min-height:36px;margin-top:10px;display:block;margin-left:auto;margin-right:auto}
+.bub{position:fixed;z-index:25;transform:translate(-50%,-100%);background:#fffdf6;color:#1b1714;font-weight:700;font-size:15px;line-height:1.2;padding:8px 12px;border-radius:14px;box-shadow:0 8px 22px #000a;max-width:220px;text-align:center;pointer-events:none;animation:bub 3.2s ease forwards}
+.bub::after{content:"";position:absolute;left:50%;bottom:-7px;transform:translateX(-50%);border:7px solid transparent;border-bottom:0;border-top-color:#fffdf6}
+.bub.below{transform:translate(-50%,0)}
+.bub.below::after{bottom:auto;top:-7px;border-top:0;border-bottom:7px solid #fffdf6}
+.bub small{display:block;font-size:11px;font-weight:600;color:#7a6a5c;margin-bottom:2px}
+@keyframes bub{0%{opacity:0;scale:.6}8%{opacity:1;scale:1.06}14%{scale:1}85%{opacity:1}100%{opacity:0}}
 h1{font-size:32px;line-height:1.05;margin:0 auto 0 0;font-weight:700}
-@media(max-width:370px){header button{padding:0 9px;font-size:14px}h1{font-size:28px}}
+@media(max-width:370px){button.ic{width:38px}h1{font-size:28px}}
 
 
 #stage{position:relative;flex:1;min-height:0;margin:2px 0 10px}
@@ -319,9 +333,13 @@ input[type=text]:focus{outline:none;border-color:var(--acc)}
 <div id="app" hidden>
 <header>
 <h1>Pöse</h1>
-<button data-a="log">Logg</button>
-<button data-a="rules">Regler</button>
-<button data-a="menu">Meny</button>
+<div class="hic">
+<button class="ic" data-a="say" id="saybtn" aria-label="Säg något" title="Säg något"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8.5 14.2c.9 1.3 2.1 2 3.5 2s2.6-.7 3.5-2"/><circle cx="9" cy="9.8" r=".9" fill="currentColor" stroke="none"/><circle cx="15" cy="9.8" r=".9" fill="currentColor" stroke="none"/></svg></button>
+<button class="ic" data-a="log" aria-label="Logg" title="Logg"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6.5h11M9 12h11M9 17.5h11"/><circle cx="4.5" cy="6.5" r="1" fill="currentColor" stroke="none"/><circle cx="4.5" cy="12" r="1" fill="currentColor" stroke="none"/><circle cx="4.5" cy="17.5" r="1" fill="currentColor" stroke="none"/></svg></button>
+<button class="ic" data-a="rules" aria-label="Regler" title="Regler"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 6.5C10.3 5.2 8 4.6 4 4.6v13.2c4 0 6.3.6 8 1.9 1.7-1.3 4-1.9 8-1.9V4.6c-4 0-6.3.6-8 1.9z"/><path d="M12 6.5v13.2"/></svg></button>
+<button class="ic" data-a="menu" aria-label="Nytt spel" title="Nytt spel"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
+</div>
+<div id="saymenu" hidden></div>
 </header>
 <div id="stage">
 <div id="trumpbox"></div>
@@ -356,12 +374,13 @@ input[type=text]:focus{outline:none;border-color:var(--acc)}
 </div>
 <div id="menu" hidden>
 <div class="panel">
-<h2>Meny</h2>
-<div class="acts" style="flex-direction:column">
-<button data-a="endgame" id="endbtn">Avsluta partiet för alla</button>
-<button data-a="leave">Lämna rummet</button>
-<button class="pri" data-a="closemenu">Stäng</button>
+<h2>Nytt spel?</h2>
+<p id="ngtext">Du håller på att starta ett nytt spel. Är du säker på att du vill göra detta?</p>
+<div class="acts">
+<button class="pri" data-a="newgame">Ja, nytt spel</button>
+<button data-a="closemenu">Avbryt</button>
 </div>
+<button class="lnk" data-a="leave" id="leavebtn">Lämna rummet</button>
 </div>
 </div>
 <div id="rules" hidden>

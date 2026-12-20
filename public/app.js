@@ -1,7 +1,7 @@
 // Pöse – appen: startsida, lobby och bordet. Pratar med servern via WebSocket,
 // eller med ett lokalt rum (spel mot bottar utan internet).
 import { SYM, SN, RN, K, ct } from './shared/engine.js';
-import { RoomCore } from './shared/roomcore.js';
+import { RoomCore, QUOTES } from './shared/roomcore.js';
 
 const $ = id => document.getElementById(id);
 const esc = t => String(t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -82,6 +82,26 @@ class Local {
 document.addEventListener('visibilitychange', () => { if (!document.hidden && conn) conn.wake(); });
 function net(ok) { $('net').hidden = ok; }
 let lastStreak = null;
+// pratbubbla vid spelaren som sa något
+function bubble(p, text) {
+  const el = document.createElement('div'); el.className = 'bub';
+  let x, y;
+  if (p === me()) { const r = $('me').getBoundingClientRect(); x = r.left + r.width / 2; y = r.top - 6; el.innerHTML = '<small>Du</small>' + esc(text); }
+  else {
+    const a = $('av-' + p); if (!a) return;
+    const r = a.getBoundingClientRect(); x = r.left + r.width / 2; y = r.top - 6;
+    if (y < 90) { y = r.bottom + 34; el.classList.add('below'); }
+    el.innerHTML = `<small>${esc(V.names[p] || '')}</small>` + esc(text);
+  }
+  x = Math.max(110, Math.min(innerWidth - 110, x));
+  el.style.left = x + 'px'; el.style.top = y + 'px';
+  document.body.appendChild(el); setTimeout(() => el.remove(), 3300);
+}
+function sayMenu(open) {
+  const m = $('saymenu'); m.hidden = !open; $('saybtn').classList.toggle('open', open);
+  if (open && !m.childElementCount) m.innerHTML = QUOTES.map((q, k) => `<button data-a="q" data-q="${k}">${esc(q)}</button>`).join('');
+}
+document.addEventListener('pointerdown', e => { if (!$('saymenu').hidden && !e.target.closest('#saymenu,#saybtn')) sayMenu(false); });
 function alarm(t, s) { const el = $('alarm'); el.innerHTML = `<b>${esc(t)}</b><span>${esc(s)}</span>`; el.classList.remove('go'); void el.offsetWidth; el.classList.add('go'); }
 function toast(t, ms = 2600) { const el = $('toast'); el.textContent = t; clearTimeout(toast.h); toast.h = setTimeout(() => { el.textContent = ''; }, ms); }
 const send = m => conn && conn.send(m);
@@ -103,6 +123,7 @@ function goHome(msg) {
 function onMsg(m) {
   if (m.t === 'error') { goHome(m.msg); return; }
   if (m.t === 'left') { goHome(); return; }
+  if (m.t === 'say') { if (V && QUOTES[m.q]) bubble(m.p, QUOTES[m.q]); return; }
   if (m.t !== 'state') return;
   ROOM = m.room; $('homeerr').textContent = '';
   PV = V; V = m.game; gotAt = Date.now();
@@ -536,7 +557,12 @@ function doAct(a, el) {
     case 'close': $('rules').hidden = true; return;
     case 'log': $('logp').hidden = false; renderLog(); return;
     case 'closelog': $('logp').hidden = true; return;
-    case 'menu': $('menu').hidden = false; $('endbtn').textContent = 'Avsluta partiet för alla'; $('menu').querySelector('[data-a=leave]').textContent = 'Lämna rummet'; sure = 0; return;
+    case 'menu':
+      $('ngtext').textContent = V && V.phase !== 'end' ? 'Du håller på att starta ett nytt spel. Är du säker på att du vill göra detta? Det pågående partiet avslutas för alla.' : 'Du håller på att starta ett nytt spel. Är du säker på att du vill göra detta?';
+      $('leavebtn').textContent = 'Lämna rummet'; sure = 0; $('menu').hidden = false; return;
+    case 'newgame': $('menu').hidden = true; $('ov').hidden = true; sel.length = 0; return send({ t: 'restart' });
+    case 'say': return sayMenu($('saymenu').hidden);
+    case 'q': sayMenu(false); return send({ t: 'say', q: +el.dataset.q });
     case 'closemenu': $('menu').hidden = true; return;
     case 'endgame':
       if (!sure) { sure = 1; $('endbtn').textContent = 'Säker? Tryck igen'; return; }

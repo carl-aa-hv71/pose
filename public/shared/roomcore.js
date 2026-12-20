@@ -4,6 +4,7 @@ import { Game } from './engine.js';
 import { BOTS } from './bots.js';
 
 export const MINP = 3, MAXP = 6;
+export const QUOTES = ['De passar i min svit!', 'Gniddass', 'Den drog maskar', '10-or slåss alltid', 'Rakt upp', 'Klöver som du behöver', 'Hjärter så de stjärter', 'Rutger så de shutger'];
 export const DROP_MS = 15000;   // så länge väntar partiet på den som tappat anslutningen
 const BOT_NAMES = ['Astrid', 'Bosse', 'Greta', 'Sixten', 'Majken', 'Ture', 'Gunnel', 'Holger', 'Doris', 'Ingrid'];
 const clean = s => String(s || '').replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, 16);
@@ -111,6 +112,26 @@ export class RoomCore {
         // Avvisat drag: skicka läget ändå, så att telefonen visar rätt hand igen.
         if (this.game && !this.game.act(i, m.a)) this.touch();
         return;
+      case 'say': {
+        // Snabbcitat: skickas till alla vid bordet. Högst ett per 1,2 sekunder och spelare.
+        const q = m.q, now = this.env.now(), s = this.seats[i];
+        if (!Number.isInteger(q) || q < 0 || q >= QUOTES.length || (s.saidAt != null && now - s.saidAt < 1200)) return;
+        s.saidAt = now;
+        for (const t of this.seats) if (!t.bot && t.conn != null) this.env.send(t.conn, { t: 'say', p: i, q });
+        return;
+      }
+      case 'restart': {
+        // Vem som helst vid bordet kan starta om; det pågående partiet avslutas för alla.
+        if (!this.game) return;
+        const who = this.seats[i].name;
+        this.countEnd();
+        this.game.destroy(); this.game = null;
+        this.seats = this.seats.filter(s => s.bot || (!s.left && s.conn != null)); this.seats.forEach(s => delete s.left); this.fixHost();
+        if (this.seats.length < MINP || this.seats.length > MAXP) { this.notice = who + ' startade ett nytt spel, men det behövs minst ' + MINP + ' spelare.'; return this.touch(); }
+        this.startGame();
+        if (this.game) this.game.log(who + ' startade ett nytt spel.');
+        return this.touch();
+      }
       case 'end': {
         if (!this.game) return;
         this.game.destroy(); this.game = null;

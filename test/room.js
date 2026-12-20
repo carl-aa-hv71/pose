@@ -93,3 +93,16 @@ console.log('rum-test ok:', ok, 'partier');
   if (ns.join() !== '1,2,3') throw new Error('fel räkning av Pöse i rad: ' + ns);
   console.log('avvisat drag och Pöse i rad: ok');
 }
+// citat och nytt spel
+{
+  const clk = makeClock(), got = [];
+  const room = new RoomCore('TESTE', { after: clk.after, cancel: clk.cancel, now: clk.now, rng: rng(13), send: (cid, o) => got.push([cid, o]) });
+  room.msg(1, { t: 'hello', token: 'a', name: 'Anna' }); room.msg(2, { t: 'hello', token: 'b', name: 'Bertil' }); room.msg(1, { t: 'addbot' }); room.msg(1, { t: 'start' });
+  for (let k = 0; k < 20; k++) clk.step();
+  got.length = 0; room.msg(2, { t: 'say', q: 3 }); room.msg(2, { t: 'say', q: 4 }); room.msg(2, { t: 'say', q: 99 });
+  const says = got.filter(x => x[1].t === 'say');
+  if (says.length !== 2 || says.some(x => x[1].p !== 1 || x[1].q !== 3)) throw new Error('citat fungerar inte: ' + JSON.stringify(says));
+  const g1 = room.game; room.msg(2, { t: 'restart' });
+  if (!room.game || room.game === g1 || room.game.S.forfeit != null) throw new Error('nytt spel startade inte');
+  console.log('citat och nytt spel: ok');
+}
