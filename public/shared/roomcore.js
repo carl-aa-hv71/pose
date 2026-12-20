@@ -19,6 +19,7 @@ export class RoomCore {
     this.dirty = false;
     this.notice = '';
     this.dropTimers = new Map();
+    this.streak = { who: null, n: 0, games: 0, name: '' };   // Pöse i rad
   }
 
   seatOf(token) { return this.seats.findIndex(s => s.token === token); }
@@ -107,7 +108,8 @@ export class RoomCore {
         return this.startGame();
       }
       case 'act':
-        if (this.game) this.game.act(i, m.a);
+        // Avvisat drag: skicka läget ändå, så att telefonen visar rätt hand igen.
+        if (this.game && !this.game.act(i, m.a)) this.touch();
         return;
       case 'end': {
         if (!this.game) return;
@@ -146,8 +148,23 @@ export class RoomCore {
     this.env.after(0, () => { this.dirty = false; this.broadcast(); });
   }
 
+  countEnd() {
+    // Räknar hur många partier i rad samma spelare har blivit Pöse.
+    const g = this.game;
+    if (!g || g.S.phase !== 'end' || g.counted) return;
+    g.counted = true;
+    const l = g.S.loser, s = this.seats[l], st = this.streak;
+    st.games++;
+    if (l < 0 || !s) { st.who = null; st.n = 0; return; }
+    const who = s.bot ? 'bot:' + s.name : s.token;
+    st.n = st.who === who ? st.n + 1 : 1; st.who = who; st.name = s.name;
+  }
+
   roomView(i) {
+    this.countEnd();
+    const st = this.streak;
     return {
+      streak: { n: st.n, name: st.name, game: st.games, you: !!this.seats[i] && st.who === this.seats[i].token },
       code: this.code, you: i, host: this.seats[i] && this.seats[i].token === this.host,
       status: this.game ? 'game' : 'lobby', notice: this.notice, min: MINP, max: MAXP, dropSec: DROP_MS / 1000,
       seats: this.seats.map(s => ({ name: s.name, bot: s.bot, online: !!s.bot || s.conn != null, host: s.token === this.host })),

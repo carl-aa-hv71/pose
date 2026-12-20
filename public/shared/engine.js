@@ -38,7 +38,7 @@ export class Game {
       fight: false, fighters: [], leader: Math.floor(this.rng() * n), winner: -1, split: null,
       trumpOwner: -1, trumpCard: null, trumpSuit: null, rev: null,
       table: [], cnt: n, turning: false, flipped: false, nextLead: -1,
-      outs: [], loser: -1, log: [], gone: 0, goneCards: [], last: null, stall: 0, picked: {}, dl: {}, seq: 0,
+      outs: [], loser: -1, log: [], gone: 0, goneCards: [], last: null, stall: 0, picked: {}, dl: {}, seq: 0, chq: null,
     };
     for (let k = 0; k < 3; k++) for (let i = 0; i < n; i++) this.S.players[i].hand.push(this.S.pile.pop());
     this.log(this.nm(this.S.leader) + ' börjar.');
@@ -140,8 +140,37 @@ export class Game {
 
   chansa(i) {
     const S = this.S;
-    if (S.phase !== 1 || S.stage !== 'play' || S.turn !== i || S.pile.length < 2) return false;
+    if (S.phase !== 1 || S.stage !== 'play' || S.turn !== i || S.pile.length < 2 || S.chq) return false;
     const c = S.pile.pop();
+    if (this.canSpa(c)) {
+      // Kortet finns redan i potten: spelaren väljer att lägga eller spä det.
+      S.chq = { p: i, c };
+      this.log(this.nm(i) + ' chansar och drar ' + ct(c) + ', som går att spä');
+      if (this.isBot(i)) {
+        const top = Math.max(-1, ...S.plays.map(x => x.c.r)), v = c.r > top ? 'lagg' : 'spa', key = S.tk;
+        this.after(this.rnd(900, 1500), () => { if (S.chq && S.chq.p === i && S.tk === key) this.chval(i, v); });
+      }
+      this.changed();
+      return true;
+    }
+    return this.placeChansa(i, c);
+  }
+
+  chval(i, v) {
+    const S = this.S;
+    if (S.phase !== 1 || !S.chq || S.chq.p !== i || (v !== 'lagg' && v !== 'spa')) return false;
+    const c = S.chq.c; S.chq = null;
+    if (v === 'lagg') return this.placeChansa(i, c);
+    S.pot.push({ c, p: i, k: 's', ch: 1 }); this.potT = this.env.now();
+    this.log(this.nm(i) + ' spär det chansade kortet ' + ct(c));
+    S.tk++;
+    this.changed();
+    this.botSpa();
+    return true;
+  }
+
+  placeChansa(i, c) {
+    const S = this.S;
     S.pot.push({ c, p: i, k: S.fight ? 'f' : 'p', ch: 1 }); S.plays.push({ c, p: i }); this.potT = this.env.now();
     this.log(this.nm(i) + ' chansar: ' + ct(c));
     this.advance();
@@ -261,7 +290,7 @@ export class Game {
     const i = R.fails[R.k++ % R.fails.length], c = R.queue.shift();
     R.dealt[i].push(c); this.P(i).won.push(c);
     this.changed();
-    this.after(230, () => this.dealNext());
+    this.after(920, () => this.dealNext());
   }
 
   // ==================== FAS 2 ====================
@@ -386,8 +415,9 @@ export class Game {
     if (this.dead || !a || typeof a.t !== 'string') return false;
     const card = typeof a.k === 'string' ? this.findInHand(i, a.k) : null;
     switch (a.t) {
-      case 'play': return S.phase === 1 && S.stage === 'play' && S.turn === i && !!card && this.play1(i, card);
-      case 'spa': return !!card && this.spa(i, card);
+      case 'play': return S.phase === 1 && S.stage === 'play' && S.turn === i && !S.chq && !!card && this.play1(i, card);
+      case 'spa': return !!card && !(S.chq && S.chq.p === i) && this.spa(i, card);
+      case 'chval': return this.chval(i, a.v);
       case 'chansa': return this.chansa(i);
       case 'draw': {
         if (S.phase !== 1 || !S.pile.length || this.P(i).hand.length >= 3) return false;
@@ -418,7 +448,7 @@ export class Game {
     if (S.phase === 1 && S.stage === 'play') {
       this.botPlan[i] = S.tk; const key = S.tk;
       this.after(this.rnd(BOT_MIN_MS, BOT_MIN_MS + 900), () => {
-        if (S.phase !== 1 || S.stage !== 'play' || S.tk !== key || S.turn !== i) return;
+        if (S.phase !== 1 || S.stage !== 'play' || S.tk !== key || S.turn !== i || S.chq) return;
         if (!this.P(i).hand.length && !S.pile.length) return this.advance();
         const d = this.brain(i).play1(this, i);
         if (d && d.chansa && this.chansa(i)) return;
@@ -464,6 +494,7 @@ export class Game {
       trumpSeat: S.players.findIndex(p => !!p.trump),
       out: S.players.map(p => p.out),
       hand: this.P(i).hand.slice(),
+      chq: S.chq ? { p: S.chq.p, c: S.chq.c } : null,
       pile: S.pile.length, pot: S.pot.map(x => ({ c: x.c, p: x.p, k: x.k, ch: x.ch || 0 })),
       plays: S.plays.map(x => ({ c: x.c, p: x.p })),
       stage: S.stage, turn: S.turn, fight: S.fight, fighters: S.fighters.slice(), winner: S.winner, split: S.split,

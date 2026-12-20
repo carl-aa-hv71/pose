@@ -77,3 +77,19 @@ console.log('rum-test ok:', ok, 'partier');
   room.msg(1, { t: 'leave' });
   console.log('ute och frånkopplad: ok');
 }
+// avvisat drag ger ändå ett nytt läge, och Pöse i rad räknas
+{
+  const clk = makeClock(); let sent = 0;
+  const room = new RoomCore('TESTD', { after: clk.after, cancel: clk.cancel, now: clk.now, rng: rng(11), send: () => { sent++; } });
+  room.msg(1, { t: 'hello', token: 'a', name: 'Anna' }); room.msg(1, { t: 'addbot' }); room.msg(1, { t: 'addbot' }); room.msg(1, { t: 'start' });
+  for (let k = 0; k < 5; k++) clk.step();
+  const before = sent; room.msg(1, { t: 'act', a: { t: 'play', k: 'XX' } }); clk.step();
+  if (sent <= before) throw new Error('inget nytt läge efter avvisat drag');
+  const ns = [];
+  for (let g = 0; g < 3; g++) {
+    room.game.S.phase = 'end'; room.game.S.loser = 0; ns.push(room.roomView(0).streak.n);
+    room.msg(1, { t: 'start' });
+  }
+  if (ns.join() !== '1,2,3') throw new Error('fel räkning av Pöse i rad: ' + ns);
+  console.log('avvisat drag och Pöse i rad: ok');
+}

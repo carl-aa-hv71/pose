@@ -6,7 +6,7 @@ import { RoomCore } from './shared/roomcore.js';
 const $ = id => document.getElementById(id);
 const esc = t => String(t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const red = c => c.s === 'h' || c.s === 'd';
-const COL = ['#ffcf3f', '#8fd3ff', '#ffa07a', '#c9a7ff', '#9be89b', '#ff8fb1', '#f5b85a', '#7fd6c8', '#d0b48c', '#b0c4ff'];
+const COL = ['#8fd3ff', '#ffa07a', '#c9a7ff', '#9be89b', '#ff8fb1', '#7fd6c8', '#b0c4ff', '#ff7f7f', '#e3a8ff', '#86e3e3'];
 const RM = matchMedia('(prefers-reduced-motion: reduce)');
 const store = { get(k) { try { return localStorage.getItem(k); } catch (_) { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch (_) {} } };
 
@@ -81,6 +81,8 @@ class Local {
 
 document.addEventListener('visibilitychange', () => { if (!document.hidden && conn) conn.wake(); });
 function net(ok) { $('net').hidden = ok; }
+let lastStreak = null;
+function alarm(t, s) { const el = $('alarm'); el.innerHTML = `<b>${esc(t)}</b><span>${esc(s)}</span>`; el.classList.remove('go'); void el.offsetWidth; el.classList.add('go'); }
 function toast(t, ms = 2600) { const el = $('toast'); el.textContent = t; clearTimeout(toast.h); toast.h = setTimeout(() => { el.textContent = ''; }, ms); }
 const send = m => conn && conn.send(m);
 const act = a => send({ t: 'act', a });
@@ -108,6 +110,10 @@ function onMsg(m) {
   show('app');
   handleEvents(V.events || []);
   pending.clear();
+  const st = ROOM.streak;
+  if (st && lastStreak !== null && st.game !== lastStreak && V.phase === 'end' && st.n >= 2)
+    alarm(st.n === 2 ? 'General-varning! ‼️' : (st.you ? 'Du blir' : st.name + ' blir') + ' general 🫡🫡', (st.you ? 'Du' : st.name) + ' är Pöse ' + st.n + ' gånger i rad');
+  if (st) lastStreak = st.game;
   render();
 }
 
@@ -158,6 +164,8 @@ $('lname').addEventListener('change', () => { const n = $('lname').value.trim().
 
 // ---------------------------------------------------------------- bordet
 const sel = [], pending = new Set();
+// Kort som skickats till servern göms direkt. Svarar servern inte (draget avvisades) visas de igen.
+function addPending(k) { pending.add(k); setTimeout(() => { if (pending.delete(k) && V) render(); }, 1500); }
 let seen = new Set(), lastBoard = '', dropFrom = null, KS = 1, drag = null, autoKey = '';
 function resetView() { seen = new Set(); lastBoard = ''; sel.length = 0; pending.clear(); $('seats').innerHTML = ''; }
 
@@ -237,7 +245,7 @@ const rot = c => ((c.r * 7 + 'shcd'.indexOf(c.s) * 5) % 9 - 4) * 1.7;
 function potH() {
   const n = V.pot.length; if (!n) return '';
   const W = Math.min(($('board').clientWidth || 320) * (V.n > 6 ? 0.62 : 0.8), 420), cw = 54, step = n > 1 ? Math.min(cw * 0.48, (W - cw) / (n - 1)) : 0;
-  return `<div class="pot" style="width:${cw + step * (n - 1)}px">${V.pot.map((x, k) => `<div class="pi" data-pk="${K(x.c)}" style="left:${(k * step).toFixed(1)}px;transform:rotate(${rot(x.c)}deg)">${cardH(x.c)}</div>`).join('')}</div>`;
+  return `<div class="pot" style="width:${cw + step * (n - 1)}px">${V.pot.map((x, k) => `<div class="pi${x.k === 's' ? ' sp' : ''}" data-pk="${K(x.c)}" style="left:${(k * step).toFixed(1)}px;transform:rotate(${rot(x.c)}deg)">${cardH(x.c)}</div>`).join('')}</div>`;
 }
 function fightTxt() {
   if (V.phase !== 1 || !(V.stage === 'play' || V.stage === 'judge')) return '';
@@ -319,7 +327,13 @@ function render() {
   }
   const gone = ph !== 'end' ? ROOM.seats.findIndex((s, i) => i !== i0 && !s.bot && !s.online && !(V.out && V.out[i])) : -1;
   if (gone >= 0) sub = `${V.names[gone]} har tappat anslutningen. Kommer hen inte tillbaka inom ${ROOM.dropSec || 15} sekunder blir hen Pöse.`;
-  $('msg').textContent = msg; $('sub').textContent = hint || sub; hint = '';
+  if (msg === 'Din tur') msg = '';
+  if (V.chq) sub = V.chq.p === i0 ? `Du chansade ${ct(V.chq.c)}, som finns i potten. Välj Lägg eller Spä.` : '';
+  $('sub').textContent = hint || sub || msg; hint = '';
+  // chansat kort som går att spä: välj lägg eller spä
+  const cq = V.chq && ph === 1 ? `${V.chq.p === i0 ? '<button class="cb" data-a="chlagg">Lägg</button>' : ''}${cardH(V.chq.c, 'chc')}${V.chq.p === i0 ? '<button class="cb" data-a="chspa">Spä</button>' : ''}` : '';
+  if ($('chq').innerHTML !== cq) $('chq').innerHTML = cq;
+  $('chq').hidden = !cq;
   if (!$('logp').hidden) renderLog();
   // min hand
   const H = $('hand');
@@ -375,7 +389,7 @@ let lastTap = { k: null, t: 0 };
 function spaTap(k) {
   const c = V.hand.find(x => K(x) === k);
   if (V.phase !== 1 || !c) return;
-  if (canSpa(c)) { pending.add(k); sel.length = 0; act({ t: 'spa', k }); render(); return; }
+  if (canSpa(c)) { addPending(k); sel.length = 0; act({ t: 'spa', k }); render(); return; }
   hint = 'Du kan bara spä kort med samma valör som ett kort i potten.'; render();
 }
 function tapOrDouble(k) {
@@ -386,13 +400,14 @@ function tapOrDouble(k) {
 function dropCard(k) {
   const c = V.hand.find(x => K(x) === k); if (!c) return;
   if (V.phase === 1) {
-    if (V.stage === 'play' && myTurn()) { pending.add(k); sel.length = 0; act({ t: 'play', k }); return render(); }
-    if (canSpa(c)) { pending.add(k); sel.length = 0; act({ t: 'spa', k }); return render(); }
+    if (V.chq && V.chq.p === me()) { hint = 'Välj Lägg eller Spä för det chansade kortet först.'; return render(); }
+    if (V.stage === 'play' && myTurn()) { addPending(k); sel.length = 0; act({ t: 'play', k }); return render(); }
+    if (canSpa(c)) { addPending(k); sel.length = 0; act({ t: 'spa', k }); return render(); }
     hint = 'Vänta på din tur, eller spä ett kort med samma valör som i potten.'; return render();
   }
   if (V.phase === 2 && myTurn() && !V.turning) {
     let cs = selCards(); if (!cs.some(x => K(x) === k)) cs = [c];
-    if (validSel(cs)) { cs.forEach(x => pending.add(K(x))); act({ t: 'lagg', ks: cs.map(K) }); sel.length = 0; return render(); }
+    if (validSel(cs)) { cs.forEach(x => addPending(K(x))); act({ t: 'lagg', ks: cs.map(K) }); sel.length = 0; return render(); }
     hint = cs.length > 1 ? 'Korten måste bilda en stege i samma färg.' : ct(c) + ' slår inte ' + ct(topCard()) + '.'; render();
   }
 }
@@ -463,7 +478,7 @@ document.addEventListener('pointercancel', e => { if (bd && e.pointerId === bd.i
 // plockhögen: tryck = dra, dra ut på bordet = chansa
 let pd = null;
 const PL = $('pile');
-const canCh = () => V && V.phase === 1 && V.stage === 'play' && myTurn() && V.pile >= 2;
+const canCh = () => V && V.phase === 1 && V.stage === 'play' && myTurn() && V.pile >= 2 && !V.chq;
 const inRoom = e => { const r = $('felt').getBoundingClientRect(); return e.clientX > r.left && e.clientX < r.right && e.clientY > r.top && e.clientY < r.bottom; };
 PL.addEventListener('pointerdown', e => { if (pd || e.button > 0) return; pd = { x: e.clientX, y: e.clientY, id: e.pointerId, g: null }; try { PL.setPointerCapture(e.pointerId); } catch (_) {} });
 PL.addEventListener('pointermove', e => {
@@ -526,11 +541,13 @@ function doAct(a, el) {
     case 'endgame':
       if (!sure) { sure = 1; $('endbtn').textContent = 'Säker? Tryck igen'; return; }
       sure = 0; $('menu').hidden = true; return send({ t: 'end' });
-    case 'spela': { const c = selCards()[0]; if (c && V.phase === 1 && V.stage === 'play' && myTurn()) { pending.add(K(c)); sel.length = 0; act({ t: 'play', k: K(c) }); render(); } return; }
+    case 'spela': { const c = selCards()[0]; if (c && V.phase === 1 && V.stage === 'play' && myTurn()) { addPending(K(c)); sel.length = 0; act({ t: 'play', k: K(c) }); render(); } return; }
     case 'spa': { const c = selCards()[0]; if (c) spaTap(K(c)); return; }
     case 'vand': return act({ t: 'vand' });
-    case 'lagg': { const cs = selCards(); if (validSel(cs)) { cs.forEach(x => pending.add(K(x))); act({ t: 'lagg', ks: cs.map(K) }); sel.length = 0; render(); } return; }
+    case 'lagg': { const cs = selCards(); if (validSel(cs)) { cs.forEach(x => addPending(K(x))); act({ t: 'lagg', ks: cs.map(K) }); sel.length = 0; render(); } return; }
     case 'plocka': sel.length = 0; return act({ t: 'plocka' });
+    case 'chlagg': return act({ t: 'chval', v: 'lagg' });
+    case 'chspa': return act({ t: 'chval', v: 'spa' });
   }
 }
 document.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (b) doAct(b.dataset.a, b); });

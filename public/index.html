@@ -64,7 +64,6 @@ h1{font-size:32px;line-height:1.05;margin:0 auto 0 0;font-weight:700}
 #room{position:absolute;top:0;left:50%;width:360px;height:391px;transform-origin:50% 0;transform:translateX(-50%) scale(var(--k,1))}
 #felt{position:absolute;inset:8.5% .5% 1%;border-radius:50%;background:radial-gradient(75% 65% at 45% 38%,#ffffff2e,#00000000 60%),radial-gradient(90% 80% at 50% 50%,#0000 55%,#0000004d),repeating-linear-gradient(90deg,#0000 0 3px,#3b20101a 3px 4px,#0000 4px 11px,#ffffff0d 11px 12px),repeating-linear-gradient(90deg,#b98552 0 62px,#a8743f 62px 64px,#5a3518 64px 66px,#c08b57 66px 126px,#5a3518 126px 128px),#b07b47;box-shadow:0 0 0 7px #7a4a24,0 0 0 9px #4a2b13,0 22px 40px #000b,inset 0 0 26px #0006;transition:box-shadow .2s}
 #felt::before{content:"";position:absolute;inset:8% 6%;border-radius:50%;background:radial-gradient(circle,#ffffff38 0 1.4px,#0000 2px) 0 0/26px 26px,radial-gradient(circle,#ffffff1f 0 1px,#0000 1.6px) 13px 13px/26px 26px,radial-gradient(80% 70% at 45% 38%,#d42a40,#a50f25 75%,#860a1d);box-shadow:inset 0 0 0 7px #8e0b20,inset 0 0 0 10px #f3e6d0,inset 0 0 0 13px #8e0b20,inset 0 0 0 16px #2f6b3a,inset 0 0 0 18px #8e0b20,inset 0 0 30px #0007,0 8px 16px #0007}
-#felt::after{content:"";position:absolute;inset:8% 6%;border-radius:50%;background:repeating-linear-gradient(115deg,#0000 0 38px,#00000014 38px 44px,#0000 44px 90px);pointer-events:none}
 #room.drop #felt{box-shadow:0 0 0 7px #7a4a24,0 0 0 10px var(--acc),0 22px 40px #000b,inset 0 0 26px #0006}
 .seat{position:absolute;width:92px;transform:translate(-50%,-20px);display:flex;flex-direction:column;align-items:center;gap:3px;text-align:center;z-index:2}
 .seat.on .av{box-shadow:0 0 0 6px var(--acc),0 0 26px 4px var(--acc)}
@@ -75,6 +74,18 @@ h1{font-size:32px;line-height:1.05;margin:0 auto 0 0;font-weight:700}
 .minis{display:flex;height:22px;justify-content:center}
 .minis .mini+.mini{margin-left:-7px}
 #center{position:absolute;left:0;right:0;top:118px;bottom:22px;display:flex;flex-direction:column;align-items:center;gap:8px;padding:0 6px;pointer-events:none}
+.pi.sp .card{transform:translateY(12px) scale(.86);filter:brightness(.9) saturate(.85);box-shadow:0 0 0 2px #ffffff8c,0 3px 8px #0006}
+#chq{position:absolute;left:50%;top:-14px;transform:translateX(-50%);z-index:8;display:flex;align-items:center;gap:8px;pointer-events:auto}
+#chq[hidden]{display:none}
+#chq .card{--w:52px;box-shadow:0 0 0 3px var(--acc),0 8px 18px #000a}
+#chq .cb{min-width:66px;height:48px;border-radius:12px;font-size:17px;font-weight:700;background:var(--acc);color:#2b2300;box-shadow:0 6px 16px #0009}
+#chq .cb[data-a=chspa]{background:#fff;color:#1a1a1a}
+#hand .card.ok::after{content:"Spä: dubbeltryck";position:absolute;left:3px;right:3px;bottom:4px;background:#000c;color:var(--acc);font-size:9px;line-height:1.15;font-weight:700;text-align:center;border-radius:5px;padding:2px 1px;pointer-events:none}
+#alarm{position:fixed;left:50%;top:38%;z-index:40;transform:translate(-50%,-50%) scale(.6);opacity:0;pointer-events:none;background:#d1172b;color:#fff;border:3px solid #ff9aa4;border-radius:18px;padding:16px 22px;text-align:center;box-shadow:0 12px 40px #000c,0 0 40px #ff2a3fa0;display:flex;flex-direction:column;gap:4px;min-width:240px}
+#alarm b{font-size:26px;line-height:1.15}
+#alarm span{font-size:14px;opacity:.9}
+#alarm.go{animation:alarm 3.6s ease forwards}
+@keyframes alarm{0%{opacity:0;transform:translate(-50%,-50%) scale(.6)}8%{opacity:1;transform:translate(-50%,-50%) scale(1.08)}14%{transform:translate(-50%,-50%) scale(1)}85%{opacity:1}100%{opacity:0;transform:translate(-50%,-50%) scale(1)}}
 #msg{font-size:20px;font-weight:700;text-align:center;line-height:1.15;min-height:23px;max-width:60%;text-shadow:0 1px 2px #000,0 2px 10px #000c}
 #pile{position:relative;width:50px;height:71px;flex:none;pointer-events:auto;cursor:pointer;border-radius:8px;touch-action:none}
 #pile.can{animation:pglow 1.2s ease-in-out infinite}
@@ -320,7 +331,7 @@ input[type=text]:focus{outline:none;border-color:var(--acc)}
 <div id="ann"></div>
 <div id="seats"></div>
 <div id="center">
-<div id="msg"></div>
+<div id="chq" hidden></div>
 <div id="pile" role="button" aria-label="Plockhögen: tryck för att dra ett kort"></div>
 <div id="fight"></div>
 <div id="board"></div>
@@ -396,6 +407,7 @@ input[type=text]:focus{outline:none;border-color:var(--acc)}
 
 <div id="net" hidden>Ansluter igen…</div>
 <div id="toast"></div>
+<div id="alarm"></div>
 <script type="module" src="app.js"></script>
 </body>
 </html>
