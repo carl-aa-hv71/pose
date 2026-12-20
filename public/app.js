@@ -223,8 +223,8 @@ function seatH(i, small) {
   const ph = V.phase, online = !ROOM.seats[i] || ROOM.seats[i].online;
   let sub, minis = '';
   if (!online) sub = 'frånkopplad';
-  else if (ph === 1) { sub = 'Vunnit ' + V.won[i]; minis = '<span class="mini"></span>'.repeat(V.hands[i]); }
-  else if (ph === 'rev') sub = V.won[i] + ' kort';
+  else if (ph === 1) { sub = 'Samlat ' + V.won[i]; minis = '<span class="mini"></span>'.repeat(V.hands[i]); }
+  else if (ph === 'rev') sub = 'Samlat ' + V.won[i];
   else { sub = V.loser === i ? 'Pöse!' : V.out[i] ? 'Ute' : V.hands[i] + ' kort'; if (!V.out[i]) minis = '<span class="mini"></span>'.repeat(Math.min(7, V.hands[i])); }
   const trc = ph === 1 && V.trumpSeat === i ? '<div class="trc"><div class="card back gold"></div><span>Trumf</span></div>' : '';
   if (small) {
@@ -293,20 +293,21 @@ function render() {
   let board = '', msg = '', sub = '';
   if (ph === 1) {
     board = potH();
-    if (V.stage === 'won') { msg = V.split ? 'Korten tog slut, potten delas' : V.winner === i0 ? 'Du vann potten!' : V.names[V.winner] + ' vinner potten'; if (V.winner === i0 && !V.split) sub = 'Spä gärna mer först, tryck sedan på Vänd.'; else if (!V.split) sub = V.names[V.winner] + ' vänder snart.'; }
+    if (canVand()) board = board.replace('<div class="pot"', '<div class="pot vand"');
+    if (V.stage === 'won') { msg = V.split ? 'Korten tog slut, potten delas' : V.winner === i0 ? 'Du vann potten!' : V.names[V.winner] + ' vinner potten'; if (V.winner === i0 && !V.split) sub = 'Spä gärna mer först, tryck sedan på potten för att vända.'; else if (!V.split) sub = V.names[V.winner] + ' vänder snart.'; }
     else if (V.stage === 'judge') msg = '';
-    else msg = myTurn() ? 'Din tur' : V.turn >= 0 ? V.names[V.turn] + ' lägger…' : '';
+    else msg = myTurn() ? 'Din tur' : '';
     if (V.stage === 'play' && myTurn()) sub = (V.fight ? 'Högst kort vinner hela potten. ' : '') + 'Dra ett kort till bordet' + (V.pile >= 2 ? ', eller chansa från högen.' : '.');
     if (!myTurn() && hand.some(canSpa)) sub = 'Du kan spä! Dubbeltryck på ett markerat kort.';
     if (V.pile && hand.length < 3) sub = 'Tryck på plockhögen inom 2 sekunder!';
   } else if (p2) {
     const g = V.groups; let k = 0;
     const lastKeys = V.last && V.last.t === 'lade' ? V.last.cards.map(K) : [];
-    board = `<div id="cnt">${V.turning ? (V.flipped ? 'Bordet vänds' : `Lägg ${V.table.length} av ${V.cnt} – bordet vänds`) : V.table.length ? `Lägg ${V.table.length} av ${V.cnt}` : 'Öppen bana'}</div><div id="tbl">${g.map(gn => { const cs = V.table.slice(k, k += gn).flatMap(x => x.cards); return `<div class="grp${cs.length > 1 ? ' lad' : ''}">${cs.map(c => V.turning && V.flipped ? '<div class="card back"></div>' : cardH(c, (c.s === TS ? 'trf' : '') + (lastKeys.includes(K(c)) ? ' new' : ''), 0, 1)).join('')}</div>`; }).join('')}</div>${V.last ? `<div id="last">${esc(nm(V.last.p))} ${V.last.t} ${V.last.cards.map(ct).join(' ')}</div>` : ''}`;
-    msg = ph === 'end' ? 'Spelet är slut' : V.turning ? '' : myTurn() ? 'Din tur' : V.turn >= 0 ? V.names[V.turn] + ' tänker…' : '';
+    board = `<div id="cnt">${V.turning ? (V.flipped ? 'Bordet vänds' : `Lägg ${V.table.length} av ${V.cnt} – bordet vänds`) : V.table.length ? `Lägg ${V.table.length} av ${V.cnt}` : 'Öppen bana'}</div><div id="tbl">${g.map(gn => { const cs = V.table.slice(k, k += gn).flatMap(x => x.cards); return `<div class="grp${cs.length > 1 ? ' lad' : ''}${k === g[0] && canPick() ? ' pk' : ''}">${cs.map(c => V.turning && V.flipped ? '<div class="card back"></div>' : cardH(c, (c.s === TS ? 'trf' : '') + (lastKeys.includes(K(c)) ? ' new' : ''), 0, 1)).join('')}</div>`; }).join('')}</div>${V.last ? `<div id="last">${esc(nm(V.last.p))} ${V.last.t} ${V.last.cards.map(ct).join(' ')}</div>` : ''}`;
+    msg = ph === 'end' ? 'Spelet är slut' : V.turning ? '' : myTurn() ? 'Din tur' : '';
     if (ph === 2 && myTurn() && !V.turning) {
       const t = topCard();
-      sub = t ? `Dra ett högre ${SN[t.s]}${t.s !== TS ? ' eller en trumf' : ''} till bordet för att slå ${ct(t)}, eller plocka.` : 'Öppen bana: dra valfritt kort till bordet. Markera flera för en stege.';
+      sub = t ? `Dra ett högre ${SN[t.s]}${t.s !== TS ? ' eller en trumf' : ''} till bordet för att slå ${ct(t)}, eller dra ${pickCards().length > 1 ? 'den understa stegen' : 'det understa kortet'} på bordet till din hand för att plocka.` : 'Öppen bana: dra valfritt kort till bordet. Markera flera för en stege.';
       if (sel.length && !validSel(selCards())) sub = 'Korten måste bilda en stege i samma färg.';
     }
   }
@@ -316,14 +317,14 @@ function render() {
     $('board').querySelectorAll('[data-pk]').forEach(el => { const k = ph + el.dataset.pk; now.add(k); if (!seen.has(k)) flyIn(el.classList.contains('pi') ? el.firstElementChild : el, srcOf(el.dataset.pk)); });
     seen = now;
   }
-  const gone = ph !== 'end' ? ROOM.seats.findIndex((s, i) => i !== i0 && !s.bot && !s.online) : -1;
+  const gone = ph !== 'end' ? ROOM.seats.findIndex((s, i) => i !== i0 && !s.bot && !s.online && !(V.out && V.out[i])) : -1;
   if (gone >= 0) sub = `${V.names[gone]} har tappat anslutningen. Kommer hen inte tillbaka inom ${ROOM.dropSec || 15} sekunder blir hen Pöse.`;
   $('msg').textContent = msg; $('sub').textContent = hint || sub; hint = '';
   if (!$('logp').hidden) renderLog();
   // min hand
   const H = $('hand');
   if (ph === 1) {
-    $('mehead').innerHTML = `<span>${myTurn() && V.stage === 'play' ? 'Din tur · ' : 'Du · '}vunnit ${V.won[i0]}</span>${V.trumpSeat === i0 ? '<span class="mytr"><span class="card back gold"></span> Du har trumfkortet</span>' : ''}`;
+    $('mehead').innerHTML = `<span>${myTurn() && V.stage === 'play' ? 'Din tur · ' : 'Du · '}samlade kort: ${V.won[i0]}</span>${V.trumpSeat === i0 ? '<span class="mytr"><span class="card back gold"></span> Du har trumfkortet</span>' : ''}`;
     H.className = '';
     H.innerHTML = hand.map(c => cardH(c, (sel.includes(K(c)) ? 'sel' : canSpa(c) ? 'ok' : '') + (drag && drag.g && drag.keys.includes(K(c)) ? ' lift' : ''), 1)).join('');
   } else if (p2) {
@@ -344,19 +345,6 @@ function render() {
   const ak = V.turn + ':' + V.table.length + ':' + hand.length;
   if (ph === 2 && myTurn() && !V.turning && H.scrollWidth > H.clientWidth && autoKey !== ak) { autoKey = ak; const el = H.querySelector('.card:not(.dim)'); if (el) { const hr = H.getBoundingClientRect(), r = el.getBoundingClientRect(); H.scrollLeft += r.left - hr.left - 24; } }
   moreH();
-  // knappar
-  let a = '';
-  if (ph === 1) {
-    const c = selCards()[0], mine = V.stage === 'play' && myTurn();
-    if (c && mine) a += `<button class="pri" data-a="spela">Spela ut ${ct(c)}</button>`;
-    if (c && canSpa(c)) a += `<button data-a="spa">Spä ${ct(c)}</button>`;
-    if (V.stage === 'won' && V.winner === i0 && !V.split) a = '<button class="pri" data-a="vand">Vänd</button>' + a;
-  }
-  if (ph === 2 && myTurn() && !V.turning) {
-    const cs = selCards(), pc = pickCards();
-    a = `<button class="pri" data-a="lagg"${validSel(cs) ? '' : ' disabled'}>${cs.length > 1 ? 'Lägg stege' : 'Lägg'}</button>` + (pc.length ? `<button data-a="plocka">Plocka ${pc.length === 1 ? ct(pc[0]) : pc.length + ' kort'}</button>` : '');
-  }
-  if ($('acts').innerHTML !== a) $('acts').innerHTML = a;
   const ov = ph === 'rev' ? revH() : ph === 'end' ? endH() : '';
   if ($('ov').innerHTML !== ov) $('ov').innerHTML = ov;
   $('ov').hidden = !ov;
@@ -439,6 +427,39 @@ H.addEventListener('pointerup', e => { if (drag && e.pointerId === drag.id) endD
 H.addEventListener('pointercancel', e => { if (drag && e.pointerId === drag.id) endDrag(e, true); });
 H.addEventListener('contextmenu', e => e.preventDefault());
 
+// bordet: dra understa kortet/stegen till handen = plocka, tryck på potten = vänd
+function canPick() { return V && V.phase === 2 && myTurn() && !V.turning && V.table.length > 0; }
+function canVand() { return V && V.phase === 1 && V.stage === 'won' && V.winner === me() && !V.split; }
+let bd = null;
+const BD = $('board');
+const overHand = e => e.clientY > $('me').getBoundingClientRect().top - 10;
+BD.addEventListener('pointerdown', e => {
+  if (bd || e.button > 0 || !V) return;
+  if (canVand() && e.target.closest('.pot')) { act({ t: 'vand' }); return; }
+  const gEl = e.target.closest('.grp.pk'); if (!gEl || !canPick()) return;
+  e.preventDefault();
+  bd = { x: e.clientX, y: e.clientY, id: e.pointerId, g: null, el: gEl };
+  try { gEl.setPointerCapture(e.pointerId); } catch (_) {}
+});
+document.addEventListener('pointermove', e => {
+  if (!bd || e.pointerId !== bd.id) return;
+  if (!bd.g) {
+    if (Math.hypot(e.clientX - bd.x, e.clientY - bd.y) < 10) return;
+    const g = document.createElement('div'); g.className = 'ghost'; g.innerHTML = pickCards().map(c => cardH(c, c.s === V.trumpSuit ? 'trf' : '')).join('');
+    document.body.appendChild(g); bd.g = g; bd.el.classList.add('lift');
+  }
+  bd.g.style.left = e.clientX + 'px'; bd.g.style.top = e.clientY + 'px';
+  $('me').classList.toggle('drop', overHand(e));
+});
+function endBoard(e, cancel) {
+  if (!bd) return; const d = bd; bd = null; try { d.el.releasePointerCapture(d.id); } catch (_) {}
+  $('me').classList.remove('drop'); d.el.classList.remove('lift');
+  if (d.g) { d.g.remove(); if (!cancel && canPick() && overHand(e)) { sel.length = 0; act({ t: 'plocka' }); } }
+  else if (!cancel) { hint = 'Dra korten ner till din hand för att plocka upp dem.'; render(); }
+}
+document.addEventListener('pointerup', e => { if (bd && e.pointerId === bd.id) endBoard(e, false); });
+document.addEventListener('pointercancel', e => { if (bd && e.pointerId === bd.id) endBoard(e, true); });
+
 // plockhögen: tryck = dra, dra ut på bordet = chansa
 let pd = null;
 const PL = $('pile');
@@ -483,7 +504,7 @@ function doAct(a, el) {
     }
     case 'local': if (!NAME) { NAME = 'Du'; } return connect('LOKAL');
     case 'leave':
-      if (V && V.phase !== 'end' && ROOM && ROOM.code !== 'LOKAL' && !sure) { sure = 1; el.textContent = 'Du blir Pöse. Tryck igen'; return; }
+      if (V && V.phase !== 'end' && ROOM && ROOM.code !== 'LOKAL' && !(V.out && V.out[me()]) && !sure) { sure = 1; el.textContent = 'Du blir Pöse. Tryck igen'; return; }
       sure = 0; send({ t: 'leave' }); $('menu').hidden = true; return goHome();
     case 'copy': {
       const link = $('link').textContent;

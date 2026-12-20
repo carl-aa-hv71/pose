@@ -45,12 +45,13 @@ export class RoomCore {
     const token = this.conns.get(cid); this.conns.delete(cid);
     const i = this.seatOf(token); if (i < 0) return;
     if (this.seats[i].conn === cid) this.seats[i].conn = null;
-    if (this.game && this.game.S.phase !== 'end' && !this.seats[i].bot) {
+    const isOut = this.game && this.game.S.players[i] && this.game.S.players[i].out;
+    if (this.game && this.game.S.phase !== 'end' && !this.seats[i].bot && !isOut) {
       // Under ett parti: kommer personen inte tillbaka snabbt avslutas partiet och hen blir Pöse.
       this.dropTimers.set(token, this.env.after(DROP_MS, () => {
         this.dropTimers.delete(token);
         const k = this.seatOf(token);
-        if (k >= 0 && this.seats[k].conn == null && this.game && this.game.S.phase !== 'end') this.game.forfeit(k, 'tappade anslutningen');
+        if (k >= 0 && this.seats[k].conn == null && this.game && this.game.S.phase !== 'end' && !this.game.S.players[k].out) this.game.forfeit(k, 'tappade anslutningen');
       }));
     } else if (!this.game) {
       // I lobbyn: släpp platsen om personen inte kommer tillbaka inom en minut.
@@ -118,7 +119,8 @@ export class RoomCore {
         return this.touch();
       }
       case 'leave': {
-        if (this.game && this.game.S.phase !== 'end') { this.seats[i].left = true; this.game.forfeit(i, 'lämnade partiet'); this.touch(); return; }
+        // Den som redan har gått ut får lämna fritt; annars blir man Pöse.
+        if (this.game && this.game.S.phase !== 'end') { this.seats[i].left = true; if (!this.game.S.players[i].out) this.game.forfeit(i, 'lämnade partiet'); this.touch(); return; }
         if (this.game) { this.game.destroy(); this.game = null; }
         this.seats.splice(i, 1); this.conns.delete(cid); this.fixHost();
         this.env.send(cid, { t: 'left' });

@@ -63,3 +63,17 @@ for (let k = 0; k < 40; k++) { const h = 1 + (k % 3); run(100 + k, h, Math.min(6
   console.log('tappad anslutning: ok, ' + room.game.S.log.at(-1));
 }
 console.log('rum-test ok:', ok, 'partier');
+// den som redan har gått ut får tappa anslutningen utan att bli Pöse
+{
+  const clk = makeClock();
+  const room = new RoomCore('TESTC', { after: clk.after, cancel: clk.cancel, now: clk.now, rng: rng(9), send: () => {} });
+  room.msg(1, { t: 'hello', token: 'a', name: 'Anna' }); room.msg(2, { t: 'hello', token: 'b', name: 'Bertil' });
+  room.msg(1, { t: 'addbot' }); room.msg(1, { t: 'addbot' }); room.msg(1, { t: 'start' });
+  for (let k = 0; k < 50; k++) clk.step();
+  room.game.S.players[1].out = true;   // som om Bertil redan gått ut
+  room.close(2);
+  const t0 = clk.now(); while (clk.step() && clk.now() - t0 < 16000);
+  if (room.game.S.forfeit === 1) throw new Error('Bertil blev Pöse fast han redan var ute');
+  room.msg(1, { t: 'leave' });
+  console.log('ute och frånkopplad: ok');
+}
