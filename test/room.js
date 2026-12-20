@@ -3,6 +3,7 @@ import { RoomCore } from '../public/shared/roomcore.js';
 import { makeClock, rng } from './vclock.js';
 
 function run(seed, humans, bots, level) {
+  const trng = rng(seed * 7 + 1);
   const clk = makeClock();
   const inbox = {};
   const room = new RoomCore('TESTA', { after: clk.after, cancel: clk.cancel, now: clk.now, rng: rng(seed), send: (cid, o) => { (inbox[cid] = inbox[cid] || []).push(o); } });
@@ -25,7 +26,7 @@ function run(seed, humans, bots, level) {
       if (v.phase === 2 && v.turn === v.you && !v.turning) {
         const pl = v.table[v.table.length - 1], top = pl ? pl.cards[pl.cards.length - 1] : null;
         const ok = c => !top || (c.s === top.s ? c.r > top.r : c.s === v.trumpSuit);
-        const c = v.hand.find(ok);
+        const okc = v.hand.filter(ok), c = okc.length ? okc[Math.floor(trng() * okc.length)] : null;   // slumpvis lagligt kort, så att testet inte fastnar i en loop
         if (c) room.msg(h, { t: 'act', a: { t: 'lagg', ks: [c.s + c.r] } });
         else room.msg(h, { t: 'act', a: { t: 'plocka' } });
       }
@@ -105,4 +106,17 @@ console.log('rum-test ok:', ok, 'partier');
   const g1 = room.game; room.msg(2, { t: 'restart' });
   if (!room.game || room.game === g1 || room.game.S.forfeit != null) throw new Error('nytt spel startade inte');
   console.log('citat och nytt spel: ok');
+}
+// den som sitter efter förra Pösen börjar
+{
+  const clk = makeClock();
+  const room = new RoomCore('TESTF', { after: clk.after, cancel: clk.cancel, now: clk.now, rng: rng(17), send: () => {} });
+  room.msg(1, { t: 'hello', token: 'a', name: 'Anna' }); for (let k = 0; k < 3; k++) room.msg(1, { t: 'addbot' }); room.msg(1, { t: 'start' });
+  for (const l of [1, 3, 0]) {
+    room.game.S.phase = 'end'; room.game.S.loser = l; room.roomView(0);
+    room.msg(1, { t: 'start' });
+    const want = (l + 1) % 4;
+    if (room.game.S.leader !== want) throw new Error('fel startspelare: ' + room.game.S.leader + ' i stället för ' + want);
+  }
+  console.log('startspelare efter Pöse: ok');
 }

@@ -188,7 +188,7 @@ const sel = [], pending = new Set();
 // Kort som skickats till servern göms direkt. Svarar servern inte (draget avvisades) visas de igen.
 function addPending(k) { pending.add(k); setTimeout(() => { if (pending.delete(k) && V) render(); }, 1500); }
 let seen = new Set(), lastBoard = '', dropFrom = null, KS = 1, drag = null, autoKey = '';
-function resetView() { seen = new Set(); lastBoard = ''; sel.length = 0; pending.clear(); $('seats').innerHTML = ''; }
+function resetView() { seen = new Set(); lastBoard = ''; sel.length = 0; pending.clear(); $('seats').innerHTML = ''; $('ann').classList.remove('go'); }
 
 const me = () => V.you;
 const nm = i => (i === me() ? 'Du' : V.names[i]);
@@ -234,6 +234,8 @@ function srcOf(k) {
   if (V.phase === 1) { const x = V.pot.find(x => K(x.c) === k); if (!x) return null; if (x.ch) return ptOf($('pile')) || ptOf($('board')); return seatPt(x.p); }
   const pl = V.table.find(pl => pl.cards.some(c => K(c) === k)); return pl ? seatPt(pl.p) : null;
 }
+$('ann').addEventListener('animationend', () => $('ann').classList.remove('go'));
+$('alarm').addEventListener('animationend', () => $('alarm').classList.remove('go'));
 function announce(t) { const a = $('ann'); a.textContent = t; a.classList.remove('go'); void a.offsetWidth; a.classList.add('go'); }
 
 function handleEvents(evs) {
@@ -281,7 +283,8 @@ function revH() {
     const f = R.fails.includes(i), d = R.dealt[i] || [];
     return `<div class="row"><span class="av" style="background:${COL[i % COL.length]}">${esc(V.names[i][0])}</span><div class="rc"><b>${esc(nm(i))}</b> <span>${R.counts[i]} kort · ${f ? '<em class="bad">under gränsen</em>' : 'klarar sig'}${d.length ? ' · får ' + d.length + ' skitkort' : ''}</span>${d.length ? `<div class="sk">${d.map(c => cardH(c)).join('')}</div>` : ''}</div></div>`;
   }).join('');
-  const note = !R.fails.length ? 'Alla klarade gränsen, så ingen skit delas ut. Fas 2 börjar strax.' : R.done ? 'Skiten är utdelad. Fas 2 börjar strax.' : R.dealing ? 'Skiten delas ut öppet, ett kort i taget medurs.' : 'Alla 2–5:or och trumf-6:an tas ur allas högar och delas ut till dem under gränsen.';
+  const one = R.one ? ' Bara en under gränsen: alla femmor och trumf 2–6 delas ut' + (R.outN ? `, och ${R.outN} andra 2–4:or läggs i vändhögen.` : '.') : '';
+  const note = (!R.fails.length ? 'Alla klarade gränsen, så ingen skit delas ut. Fas 2 börjar strax.' : R.done ? 'Skiten är utdelad. Fas 2 börjar strax.' : R.dealing ? 'Skiten delas ut öppet, ett kort i taget medurs.' : 'Alla 2–5:or och trumf-6:an tas ur allas högar och delas ut till dem under gränsen.') + one;
   return `<div class="panel"><div class="tc">${cardH(tc, 'big')}<div><h2>${o === me() ? 'Ditt' : esc(V.names[o]) + 's'} trumfkort</h2><p>Trumf är <b>${SN[tc.s]}</b>. Gränsen är <b>${R.lim} kort</b>.</p></div></div>${rows}<p class="note">${note}</p></div>`;
 }
 function endH() {
@@ -332,11 +335,11 @@ function render() {
   } else if (p2) {
     const g = V.groups; let k = 0;
     const lastKeys = V.last && V.last.t === 'lade' ? V.last.cards.map(K) : [];
-    board = `<div id="cnt">${V.turning ? (V.flipped ? 'Bordet vänds' : `Lägg ${V.table.length} av ${V.cnt} – bordet vänds`) : V.table.length ? `Lägg ${V.table.length} av ${V.cnt}` : 'Öppen bana'}</div><div id="tbl">${g.map(gn => { const cs = V.table.slice(k, k += gn).flatMap(x => x.cards); return `<div class="grp${cs.length > 1 ? ' lad' : ''}${k === g[0] && canPick() ? ' pk' : ''}">${cs.map(c => V.turning && V.flipped ? '<div class="card back"></div>' : cardH(c, (c.s === TS ? 'trf' : '') + (lastKeys.includes(K(c)) ? ' new' : ''), 0, 1)).join('')}</div>`; }).join('')}</div>${V.last ? `<div id="last">${esc(nm(V.last.p))} ${V.last.t} ${V.last.cards.map(ct).join(' ')}</div>` : ''}`;
+    board = `<div id="cnt">${V.turning ? (V.flipped ? 'Bordet vänds' : `Lägg ${V.table.length} av ${V.cnt} – bordet vänds`) : V.table.length ? `Lägg ${V.table.length} av ${V.cnt}` : 'Öppen gata'}</div><div id="tbl">${g.map(gn => { const cs = V.table.slice(k, k += gn).flatMap(x => x.cards); return `<div class="grp${cs.length > 1 ? ' lad' : ''}${k === g[0] && canPick() ? ' pk' : ''}">${cs.map(c => V.turning && V.flipped ? '<div class="card back"></div>' : cardH(c, (c.s === TS ? 'trf' : '') + (lastKeys.includes(K(c)) ? ' new' : ''), 0, 1)).join('')}</div>`; }).join('')}</div>${V.last ? `<div id="last">${esc(nm(V.last.p))} ${V.last.t} ${V.last.cards.map(ct).join(' ')}</div>` : ''}`;
     msg = ph === 'end' ? 'Spelet är slut' : V.turning ? '' : myTurn() ? 'Din tur' : '';
     if (ph === 2 && myTurn() && !V.turning) {
       const t = topCard();
-      sub = t ? `Dra ett högre ${SN[t.s]}${t.s !== TS ? ' eller en trumf' : ''} till bordet för att slå ${ct(t)}, eller dra ${pickCards().length > 1 ? 'den understa stegen' : 'det understa kortet'} på bordet till din hand för att plocka.` : 'Öppen bana: dra valfritt kort till bordet. Markera flera för en stege.';
+      sub = t ? `Slå ${ct(t)} med högre ${SN[t.s]}${t.s !== TS ? ' eller trumf' : ''}, eller dra ${pickCards().length > 1 ? 'understa stegen' : 'understa kortet'} hit för att plocka.` : 'Öppen gata: dra valfritt kort till bordet. Markera flera för en stege.';
       if (sel.length && !validSel(selCards())) sub = 'Korten måste bilda en stege i samma färg.';
     }
   }

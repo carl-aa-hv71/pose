@@ -130,6 +130,7 @@ h1{font-size:32px;line-height:1.05;margin:0 auto 0 0;font-weight:700}
 .grp .card:last-child{margin-right:0}
 #sub{font-size:14px;line-height:1.3;color:var(--acc);text-align:center;margin:2px auto 0;max-width:34em}
 #sub:empty{display:none}
+#sub{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;flex:none}
 
 
 #me{background:#00000045;border-radius:18px 18px 0 0;padding:8px 12px calc(12px + env(safe-area-inset-bottom,0px));margin:0 -12px;border:4px solid transparent;border-bottom:0;transition:border-color .2s,box-shadow .2s;flex:none;height:calc(184px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column}
@@ -410,10 +411,11 @@ input[type=text]:focus{outline:none;border-color:var(--acc)}
 <li>Trumfkortet vänds. Färgen blir trumf, och valören är gränsen (Kn 11, D 12, K 13, E 14).</li>
 <li>Korten kvar på hand och trumfkortet räknas in i högen.</li>
 <li>Är någon under gränsen tas alla 2–5:or och trumf-6:an ur allas högar och delas ut öppet till dem.</li>
+<li>Är bara en spelare under gränsen delas bara alla 5:or och trumf 2–6 ut. Övriga 2–4:or läggs i vändhögen.</li>
 </ul>
 <h3>Fas 2: bli av med korten</h3>
 <ul>
-<li>Trumfkortets ägare börjar på öppen bana.</li>
+<li>Trumfkortets ägare börjar på öppen gata.</li>
 <li>Slå översta kortet med högre i samma färg, med trumf (högre trumf om det ligger trumf), eller plocka.</li>
 <li>En stege är flera kort i följd i samma färg och räknas som ett lägg. Lägg i följd på bordet växer ihop till stegar.</li>
 <li>Plocka: du tar det understa kortet, eller hela stegen om den ligger underst.</li>

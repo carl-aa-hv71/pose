@@ -4,7 +4,7 @@ import { Game } from './engine.js';
 import { BOTS } from './bots.js';
 
 export const MINP = 3, MAXP = 6;
-export const QUOTES = ['De passar i min svit!', 'Gniddass', 'Den drog maskar', '10-or slåss alltid', 'Rakt upp', 'Klöver som du behöver', 'Hjärter så de stjärter', 'Rutger så de shutger'];
+export const QUOTES = ['De passar i min svit!', 'Gniddass', 'Den drog maskar', '10-or slåss alltid', 'Rakt upp', 'Klöver som du behöver', 'Hjärter så de stjärter', 'Rutger så de shutger', 'Jaha, den ville du ha'];
 export const DROP_MS = 15000;   // så länge väntar partiet på den som tappat anslutningen
 const BOT_NAMES = ['Astrid', 'Bosse', 'Greta', 'Sixten', 'Majken', 'Ture', 'Gunnel', 'Holger', 'Doris', 'Ingrid'];
 const clean = s => String(s || '').replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, 16);
@@ -156,7 +156,10 @@ export class RoomCore {
     if (this.game) this.game.destroy();
     this.notice = '';
     const players = this.seats.map(s => ({ name: s.name, bot: s.bot }));
+    // Den som sitter efter förra Pösen börjar; första partiet lottas.
+    const st = this.streak, li = st.who ? this.seats.findIndex(s => (s.bot ? 'bot:' + s.name : s.token) === st.who) : -1;
     this.game = new Game(players, {
+      leader: li >= 0 ? (li + 1) % this.seats.length : undefined,
       after: this.env.after, cancel: this.env.cancel, now: this.env.now, rng: this.env.rng,
       bots: BOTS, onChange: () => this.touch(),
     });

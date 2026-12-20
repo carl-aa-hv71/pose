@@ -35,7 +35,7 @@ export class Game {
       n, phase: 1,
       players: players.map(p => ({ name: p.name, bot: p.bot || false, hand: [], won: [], trump: null, out: false })),
       pile: deck, pot: [], plays: [], order: [], oi: 0, turn: -1, tk: 0, stage: 'play',
-      fight: false, fighters: [], leader: Math.floor(this.rng() * n), winner: -1, split: null,
+      fight: false, fighters: [], leader: Number.isInteger(env.leader) && env.leader >= 0 && env.leader < n ? env.leader : Math.floor(this.rng() * n), winner: -1, split: null,
       trumpOwner: -1, trumpCard: null, trumpSuit: null, rev: null,
       table: [], cnt: n, turning: false, flipped: false, nextLead: -1,
       outs: [], loser: -1, log: [], gone: 0, goneCards: [], last: null, stall: 0, picked: {}, dl: {}, seq: 0, chq: null,
@@ -267,7 +267,7 @@ export class Game {
     S.phase = 'rev'; S.turn = -1; S.trumpCard = tc; S.trumpSuit = tc.s; S.tk++;
     const counts = S.players.map(p => p.won.length);
     const fails = this.seats((o + 1) % S.n).filter(i => counts[i] < tc.r);
-    S.rev = { lim: tc.r, counts, fails, dealt: {}, dealing: false, done: !fails.length };
+    S.rev = { lim: tc.r, counts, fails, one: fails.length === 1, dealt: {}, dealing: false, done: !fails.length };
     this.log('Fas 1 klar. Trumfkortet är ' + ct(tc) + ', gränsen ' + tc.r + ' kort.');
     this.changed();
     this.after(fails.length ? 4200 : 4500, () => fails.length ? this.dealSkit() : this.startPhase2());
@@ -276,8 +276,13 @@ export class Game {
   dealSkit() {
     const S = this.S, R = S.rev;
     if (S.phase !== 'rev' || R.dealing) return;
-    const isSkit = c => c.r <= 5 || (c.s === S.trumpSuit && c.r === 6), sk = [];
-    S.players.forEach(p => { p.won = p.won.filter(c => isSkit(c) ? (sk.push(c), false) : true); });
+    const T = S.trumpSuit, sk = [];
+    // En spelare under gränsen: bara femmorna och trumf 2–6 delas ut; övriga 2–4:or går till vändhögen.
+    const isSkit = R.one ? c => c.r === 5 || (c.s === T && c.r <= 6) : c => c.r <= 5 || (c.s === T && c.r === 6);
+    const isOut = R.one ? c => c.r <= 4 && c.s !== T : () => false;
+    let nOut = 0;
+    S.players.forEach(p => { p.won = p.won.filter(c => isSkit(c) ? (sk.push(c), false) : isOut(c) ? (S.goneCards.push(c), nOut++, false) : true); });
+    if (nOut) { S.gone += nOut; R.outN = nOut; this.log(nOut + ' kort (2–4:or utom trumf) läggs i vändhögen.'); }
     R.queue = this.shuffle(sk); R.k = 0; R.dealing = true; R.fails.forEach(i => R.dealt[i] = []);
     this.log('Skiten delas ut.');
     this.dealNext();
@@ -290,12 +295,22 @@ export class Game {
     const i = R.fails[R.k++ % R.fails.length], c = R.queue.shift();
     R.dealt[i].push(c); this.P(i).won.push(c);
     this.changed();
-    this.after(920, () => this.dealNext());
+    this.after(R.one ? 230 : 920, () => this.dealNext());
   }
 
   // ==================== FAS 2 ====================
   ord(c) { return (c.s === this.S.trumpSuit ? 4 : SU.indexOf(c.s)) * 20 + c.r; }
-  sortH(h) { return h.sort((a, b) => this.ord(a) - this.ord(b)); }
+  sortH(h) {
+    // Färgerna ordnas så att två röda eller två svarta inte hamnar bredvid varandra när det går.
+    // Helst även trumf sist, men bara om det inte sätter två lika färger bredvid varandra.
+    const T = this.S.trumpSuit, red = s => s === 'h' || s === 'd';
+    const have = SU.filter(s => h.some(c => c.s === s));
+    const perms = a => a.length <= 1 ? [a] : a.flatMap((x, k) => perms([...a.slice(0, k), ...a.slice(k + 1)]).map(p => [x, ...p]));
+    let best = have, bc = 1e9;
+    for (const q of perms(have)) { let c = 0; for (let k = 1; k < q.length; k++) if (red(q[k]) === red(q[k - 1])) c += 10; if (have.includes(T) && q[q.length - 1] !== T) c += 1; if (c < bc) { bc = c; best = q; } }
+    const pos = {}; best.forEach((s, k) => pos[s] = k);
+    return h.sort((a, b) => (pos[a.s] - pos[b.s]) * 20 + a.r - b.r);
+  }
   alive() { return this.S.players.map((p, i) => i).filter(i => !this.P(i).out); }
   nextA(i) { const n = this.S.n; for (let k = 1; k <= n; k++) { const j = (i + k) % n; if (!this.P(j).out) return j; } return -1; }
   top() { const t = this.S.table, p = t[t.length - 1]; return p ? p.cards[p.cards.length - 1] : null; }
@@ -334,7 +349,7 @@ export class Game {
     if (this.alive().length <= 1) return this.endGame();
     S.cnt = this.alive().length;
     S.turn = this.P(S.trumpOwner).out ? this.nextA(S.trumpOwner) : S.trumpOwner; S.tk++;
-    this.log('Fas 2! ' + this.nm(S.turn) + ' börjar på öppen bana.');
+    this.log('Fas 2! ' + this.nm(S.turn) + ' börjar på öppen gata.');
     this.changed();
   }
 
@@ -387,7 +402,7 @@ export class Game {
     for (const pl of S.table) S.goneCards.push(...pl.cards);
     this.ev({ t: 'gone' });
     S.table = []; S.turning = false; S.flipped = false; S.stall = 0; S.cnt = this.alive().length; S.turn = S.nextLead; S.tk++;
-    this.log(this.nm(S.turn) + ' spelar ut på öppen bana.');
+    this.log(this.nm(S.turn) + ' spelar ut på öppen gata.');
     this.changed();
   }
 

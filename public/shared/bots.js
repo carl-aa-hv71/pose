@@ -289,6 +289,8 @@ export function mcPlay2(g, i, opts = {}) {
   if (!moves.length) return null;
   const h = g.P(i).hand;
   for (const m of moves) if (m.length === h.length) return { cards: m };
+  // har alla bara plockat länge: lägg något, så att partiet inte snurrar i en loop
+  if ((S.stall || 0) > 10) return { cards: moves[Math.floor(g.rng() * moves.length)] };
   const ts = SUI[S.trumpSuit];
   // kandidater: de bästa enligt v1-poäng + plocka
   const base = v1.play2(g, i);
