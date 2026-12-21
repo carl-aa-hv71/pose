@@ -435,8 +435,8 @@ function render() {
     H.innerHTML = hand.map(c => cardH(c, (sel.includes(K(c)) ? 'sel' : canSpa(c) ? 'ok' : '') + (drag && drag.g && drag.keys.includes(K(c)) ? ' lift' : ''), 1)).join('');
   } else if (p2) {
     $('mehead').innerHTML = `<span>${myTurn() && !V.turning && ph === 2 ? 'Din tur · ' : 'Du · '}${V.out[i0] ? (V.loser === i0 ? 'Pöse!' : 'ute') : hand.length + ' kort'}</span>`;
-    H.className = 'p2';
     const t = topCard(), my = ph === 2 && myTurn() && !V.turning; let prev = null;
+    H.className = 'p2' + (sel.length && my ? ' hassel' : '');
     H.innerHTML = '<div class="hrow">' + hand.map(c => { const cl = []; if (prev && prev !== c.s) cl.push('gap'); prev = c.s; if (c.s === TS) cl.push('trf'); if (my && t) cl.push(beats(c, t) ? 'pl' : 'dim'); if (sel.includes(K(c))) cl.push('sel'); if (drag && drag.g && drag.keys.includes(K(c))) cl.push('lift'); return cardH(c, cl.join(' '), 1); }).join('') + '</div>';
   } else { $('mehead').innerHTML = '<span>Du</span>'; H.className = ''; H.innerHTML = ''; }
   $('me').classList.toggle('on', myTurn() && !(ph === 2 && V.turning));
@@ -504,6 +504,8 @@ function spaTap(k) {
   hint = 'Du kan bara spä kort med samma valör som ett kort i potten.'; render();
 }
 function tapOrDouble(k) {
+  // Dubbeltryck betyder spä och finns bara i fas 1; i fas 2 räknas varje tryck.
+  if (V.phase !== 1) return tap(k);
   const now = Date.now();
   if (lastTap.k === k && now - lastTap.t < 380) { lastTap = { k: null, t: 0 }; return spaTap(k); }
   lastTap = { k, t: now }; tap(k);
@@ -592,6 +594,12 @@ function endBoard(e, cancel) {
 }
 document.addEventListener('pointerup', e => { if (bd && e.pointerId === bd.id) endBoard(e, false); });
 document.addEventListener('pointercancel', e => { if (bd && e.pointerId === bd.id) endBoard(e, true); });
+
+// tryck på bordet i fas 2: avmarkera allt (korten spelas genom att dras dit)
+$('stage').addEventListener('click', e => {
+  if (!V || V.phase !== 2 || !sel.length || e.target.closest('[data-a],.grp.pk')) return;
+  sel.length = 0; render();
+});
 
 // plockhögen: tryck = dra, dra ut på bordet = chansa
 let pd = null;
