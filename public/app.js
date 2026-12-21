@@ -402,6 +402,7 @@ function render() {
     if (ph === 2 && myTurn() && !V.turning) {
       const t = topCard();
       sub = t ? `Slå ${ct(t)} med högre ${SN[t.s]}${t.s !== TS ? ' eller trumf' : ''}, eller dra ${pickCards().length > 1 ? 'understa stegen' : 'understa kortet'} hit för att plocka.` : 'Öppen gata: dra valfritt kort till bordet. Markera flera för en stege.';
+      if (sel.length && myHand().some(isCand)) sub = 'Kort med streckad ram kan läggas till i stegen. Dra till bordet för att spela.';
       if (sel.length && !validSel(selCards())) sub = 'Korten måste bilda en stege i samma färg.';
     }
   }
@@ -437,7 +438,7 @@ function render() {
     $('mehead').innerHTML = `<span>${myTurn() && !V.turning && ph === 2 ? 'Din tur · ' : 'Du · '}${V.out[i0] ? (V.loser === i0 ? 'Pöse!' : 'ute') : hand.length + ' kort'}</span>`;
     const t = topCard(), my = ph === 2 && myTurn() && !V.turning; let prev = null;
     H.className = 'p2' + (sel.length && my ? ' hassel' : '');
-    H.innerHTML = '<div class="hrow">' + hand.map(c => { const cl = []; if (prev && prev !== c.s) cl.push('gap'); prev = c.s; if (c.s === TS) cl.push('trf'); if (my && t) cl.push(beats(c, t) ? 'pl' : 'dim'); if (sel.includes(K(c))) cl.push('sel'); if (drag && drag.g && drag.keys.includes(K(c))) cl.push('lift'); return cardH(c, cl.join(' '), 1); }).join('') + '</div>';
+    H.innerHTML = '<div class="hrow">' + hand.map(c => { const cl = []; if (prev && prev !== c.s) cl.push('gap'); prev = c.s; if (c.s === TS) cl.push('trf'); if (my && t) cl.push(beats(c, t) ? 'pl' : 'dim'); if (sel.includes(K(c))) cl.push('sel'); else if (my && sel.length && isCand(c)) cl.push('cand'); if (drag && drag.g && drag.keys.includes(K(c))) cl.push('lift'); return cardH(c, cl.join(' '), 1); }).join('') + '</div>';
   } else { $('mehead').innerHTML = '<span>Du</span>'; H.className = ''; H.innerHTML = ''; }
   $('me').classList.toggle('on', myTurn() && !(ph === 2 && V.turning));
   {
@@ -474,21 +475,26 @@ function runOf(c) {
   let lo = c.r, hi = c.r; while (has(lo - 1)) lo--; while (has(hi + 1)) hi++;
   const out = []; for (let r = lo; r <= hi; r++) out.push(K(h.find(x => x.r === r))); return out;
 }
+// Kort som kan förlänga den markerade stegen (ett steg under eller över, samma färg).
+function isCand(c) {
+  const cs = selCards(); if (!cs.length || cs.some(x => x.s !== c.s)) return false;
+  const lo = Math.min(...cs.map(x => x.r)), hi = Math.max(...cs.map(x => x.r));
+  return c.r === hi + 1 || (c.r === lo - 1 && beats(c, topCard()));
+}
 function tap(k) {
   const c = V.hand.find(x => K(x) === k); if (!c) return;
   if (V.phase === 1) { const was = sel[0] === k; sel.length = 0; if (!was) sel.push(k); return render(); }
   if (V.phase === 2 && myTurn() && !V.turning) {
     if (!beats(c, topCard())) return;
-    const TS = V.trumpSuit;
-    if (c.s === TS) {
-      // Trumf: markeras ett kort i taget som förut.
-      if (sel.some(x => !x.startsWith(TS))) sel.length = 0;
-      const j = sel.indexOf(k); if (j >= 0) sel.splice(j, 1); else sel.push(k);
-      return render();
-    }
     if (sel.includes(k)) {
       // Tryck på ett markerat kort: behåll bara korten under det i stegen.
       const keep = selCards().filter(x => x.s === c.s && x.r < c.r).map(K); sel.length = 0; sel.push(...keep);
+    } else if (isCand(c)) {
+      // Kortet precis under eller över markeringen: lägg till det i stegen.
+      sel.push(k);
+    } else if (c.s === V.trumpSuit) {
+      // Trumf: börja med bara det kortet; grannarna visas sedan som förslag att lägga till.
+      sel.length = 0; sel.push(k);
     } else {
       // Tryck på ett nytt kort: hela stegen det sitter i markeras.
       sel.length = 0; sel.push(...runOf(c));
