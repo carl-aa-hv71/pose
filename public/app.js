@@ -422,7 +422,7 @@ function render() {
     $('mehead').innerHTML = `<span>${myTurn() && !V.turning && ph === 2 ? 'Din tur · ' : 'Du · '}${V.out[i0] ? (V.loser === i0 ? 'Pöse!' : 'ute') : hand.length + ' kort'}</span>`;
     H.className = 'p2';
     const t = topCard(), my = ph === 2 && myTurn() && !V.turning; let prev = null;
-    H.innerHTML = '<div class="hrow">' + hand.map(c => { const cl = []; if (prev && prev !== c.s) cl.push('gap'); prev = c.s; if (c.s === TS) cl.push('trf'); if (sel.includes(K(c))) cl.push('sel'); else if (my && !beats(c, t)) cl.push('dim'); if (drag && drag.g && drag.keys.includes(K(c))) cl.push('lift'); return cardH(c, cl.join(' '), 1); }).join('') + '</div>';
+    H.innerHTML = '<div class="hrow">' + hand.map(c => { const cl = []; if (prev && prev !== c.s) cl.push('gap'); prev = c.s; if (c.s === TS) cl.push('trf'); if (my && t) cl.push(beats(c, t) ? 'pl' : 'dim'); if (sel.includes(K(c))) cl.push('sel'); if (drag && drag.g && drag.keys.includes(K(c))) cl.push('lift'); return cardH(c, cl.join(' '), 1); }).join('') + '</div>';
   } else { $('mehead').innerHTML = '<span>Du</span>'; H.className = ''; H.innerHTML = ''; }
   $('me').classList.toggle('on', myTurn() && !(ph === 2 && V.turning));
   {
@@ -456,9 +456,24 @@ try { new ResizeObserver(() => { fit(); if (V) render(); }).observe($('stage'));
 function tap(k) {
   const c = V.hand.find(x => K(x) === k); if (!c) return;
   if (V.phase === 1) { const was = sel[0] === k; sel.length = 0; if (!was) sel.push(k); return render(); }
-  if (V.phase === 2 && myTurn()) {
-    const j = sel.indexOf(k);
-    if (j >= 0) sel.splice(j, 1); else if (beats(c, topCard())) sel.push(k); else return;
+  if (V.phase === 2 && myTurn() && !V.turning) {
+    if (!beats(c, topCard())) return;
+    const TS = V.trumpSuit;
+    if (c.s === TS) {
+      // Trumf: markeras ett kort i taget som förut.
+      if (sel.some(x => !x.startsWith(TS))) sel.length = 0;
+      const j = sel.indexOf(k); if (j >= 0) sel.splice(j, 1); else sel.push(k);
+      return render();
+    }
+    if (sel.includes(k)) {
+      // Tryck på ett markerat kort: behåll bara korten under det i stegen.
+      const keep = selCards().filter(x => x.s === c.s && x.r < c.r).map(K); sel.length = 0; sel.push(...keep);
+    } else {
+      // Tryck på ett nytt kort: hela stegen det sitter i markeras.
+      const h = myHand().filter(x => x.s === c.s), has = r => h.some(x => x.r === r);
+      let lo = c.r, hi = c.r; while (has(lo - 1)) lo--; while (has(hi + 1)) hi++;
+      sel.length = 0; for (let r = lo; r <= hi; r++) sel.push(K(h.find(x => x.r === r)));
+    }
     render();
   }
 }
