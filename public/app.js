@@ -246,7 +246,8 @@ function handleEvents(evs) {
     else if (e.t === 'trump') {
       const el = $('pile').querySelector('.card'); if (el) { el.classList.add('gold'); flyOut([el], seatPt(e.p)); }
       announce(e.p === me() ? 'Du tog trumfkortet!' : V.names[e.p] + ' tog trumfkortet!');
-    } else if (e.t === 'out') toast((e.p === me() ? 'Du' : V.names[e.p]) + ' gick ut!');
+    } else if (e.t === 'spa') bubble(e.p, `Spär en ${e.r}a`);
+    else if (e.t === 'out') toast((e.p === me() ? 'Du' : V.names[e.p]) + ' gick ut!');
   }
 }
 

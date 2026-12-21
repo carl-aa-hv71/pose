@@ -25,7 +25,8 @@ function remainingAfter(g, i) {
 // =====================================================================
 // v1 – samma logik som i den första versionen
 // =====================================================================
-export const P1 = { t1: 10, t2: 16, w2: 0.7, w3: 0.45, hi: 0.2, cost: 0.2, ch: 0.35, fight: 1.15 };
+export const P1 = { t1: 10, t2: 16, w2: 0.7, w3: 0.45, hi: 0.2, cost: 0.2, ch: 0.35, fight: 1.15, lead: 0.35, block: 0.8 };
+export const P1old = { ...P1, lead: 0, block: 0 };
 export function play1P(g, i, Q = P1) {
     const S = g.S, h = [...g.P(i).hand].sort((a, b) => a.r - b.r);
     if (!h.length) return { chansa: true };
@@ -37,7 +38,12 @@ export function play1P(g, i, Q = P1) {
     const pfOf = rest => { const mx = rest.length ? Math.max(...rest.map(x => x.r)) : 2; return Math.min(0.9, Math.max(S.pile.length >= 2 ? 0.4 : 0.15, (mx - 2) / 12 + 0.1)); };
     let best = h[0], bv = -1e9;
     for (const c of h) {
-      const v = winProb(c.r, pl, rem, pfOf(h.filter(x => x !== c))) * (potV + cv(c) * w) - cost(c.r) + noise();
+      let v = winProb(c.r, pl, rem, pfOf(h.filter(x => x !== c))) * (potV + cv(c) * w) - cost(c.r) + noise();
+      const match = pl.some(x => x.r === c.r), hi = pl.length ? Math.max(...pl.map(x => x.r)) : 0;
+      // Kung/ess tidigt i rundan: andra hinner lägga samma och starta en fight om det. Spara det hellre.
+      if (c.r >= 13 && rem > 0 && !match) v -= Q.lead * (c.r - 12) * rem;
+      // Någon har lagt ett högt kort som jag inte kan slå men kan matcha: slåss för att blocka.
+      if (match && c.r === hi && c.r >= 11) v += Q.block * (1 + (c.r - 11) * 0.5);
       if (v > bv) { bv = v; best = c; }
     }
     if (S.pile.length >= 2) {
@@ -346,7 +352,17 @@ export function mcPlay2(g, i, opts = {}) {
 }
 
 // Svår bott: fas 1 som v1 (bäst i testerna), fas 2 med framåtblick.
-export const v3 = { play1: v1.play1, spa: v1.spa, play2: (g, i) => mcPlay2(g, i) };
+// Fas 2: ska ett ensamt kort läggas och ett lägre i samma färg gör samma jobb, lägg det lägre.
+// (Trumf 2 i stället för trumf 6: sexan är värd mer när den sedan är kvar i spelet.)
+export function preferLow(g, i, res) {
+  if (!res || !res.cards || res.cards.length !== 1) return res;
+  const c = res.cards[0], t = g.top();
+  const alt = g.moves(i).filter(m => m.length === 1 && m[0].s === c.s && m[0].r < c.r && (!t || g.beats(m[0], t)));
+  if (!alt.length) return res;
+  return { cards: [alt.reduce((a, b) => b[0].r < a[0].r ? b : a)[0]] };
+}
+export const v3old = { play1: (g, i) => play1P(g, i, P1old), spa: v1.spa, play2: (g, i) => mcPlay2(g, i) };
+export const v3 = { play1: v1.play1, spa: v1.spa, play2: (g, i) => preferLow(g, i, mcPlay2(g, i)) };
 
 // Nivåer som går att välja i lobbyn.
-export const BOTS = { v1, v3, latt: v1, svar: v3 };
+export const BOTS = { v1, v3, v3old, latt: v1, svar: v3 };

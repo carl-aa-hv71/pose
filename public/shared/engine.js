@@ -163,6 +163,7 @@ export class Game {
     if (v === 'lagg') return this.placeChansa(i, c);
     S.pot.push({ c, p: i, k: 's', ch: 1 }); this.potT = this.env.now();
     this.log(this.nm(i) + ' spär det chansade kortet ' + ct(c));
+    this.ev({ t: 'spa', p: i, r: c.r });
     S.tk++;
     this.changed();
     this.botSpa();
@@ -183,6 +184,7 @@ export class Game {
     if (!this.canSpa(c) || !this.take(i, c)) return false;
     S.pot.push({ c, p: i, k: 's' }); this.potT = this.env.now();
     this.log(this.nm(i) + ' spär ' + ct(c));
+    this.ev({ t: 'spa', p: i, r: c.r });
     this.refill(i);
     if (S.stage === 'play' && S.turn === i && !this.P(i).hand.length && !S.pile.length) this.advance();
     else this.changed();
