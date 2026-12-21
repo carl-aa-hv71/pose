@@ -8,6 +8,7 @@ export class Room extends DurableObject {
     this.sockets = new Map();
     this.nextId = 1;
     this.core = null;
+    this.reserved = 0;
   }
 
   ensureCore(code) {
@@ -26,6 +27,13 @@ export class Room extends DurableObject {
   }
 
   async fetch(request) {
+    if (new URL(request.url).pathname === '/claim') {
+      // Ledigt om ingen är ansluten och ingen annan precis har fått ordet. Gammalt läge rensas.
+      if (this.sockets.size || Date.now() < this.reserved) return new Response('upptaget', { status: 409 });
+      if (this.core) { try { this.core.destroy(); } catch (_) {} this.core = null; }
+      this.reserved = Date.now() + 60000;
+      return new Response('ok');
+    }
     if (request.headers.get('Upgrade') !== 'websocket') return new Response('Förväntade WebSocket', { status: 426 });
     const code = new URL(request.url).searchParams.get('code') || 'RUM';
     const core = this.ensureCore(code);
@@ -34,6 +42,7 @@ export class Room extends DurableObject {
     server.accept();
     const id = this.nextId++;
     this.sockets.set(id, server);
+    this.reserved = 0;
     server.addEventListener('message', ev => {
       if (typeof ev.data !== 'string' || ev.data.length > 4000) return;
       let m; try { m = JSON.parse(ev.data); } catch (_) { return; }

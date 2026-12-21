@@ -1,6 +1,7 @@
 // Pöse – Cloudflare Worker. Delar ut rumskoder, kopplar WebSockets till rätt rum
 // och låter Cloudflare servera själva spelet (mappen public/).
 export { Room } from './room.js';
+import { WORDS } from './words.js';
 
 const LETTERS = 'ABCDEFGHJKLMNPRSTUVWXYZ'; // inga I/O/Q som är lätta att blanda ihop
 
@@ -13,7 +14,15 @@ export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     if (url.pathname === '/api/new') {
-      return new Response(JSON.stringify({ code: newCode() }), { headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });
+      // Ett slumpat ord som inte används av ett aktivt rum just nu. Rummet reserverar ordet en stund.
+      const b = new Uint32Array(10); crypto.getRandomValues(b);
+      let code = null;
+      for (const x of b) {
+        const w = WORDS[x % WORDS.length];
+        const r = await env.ROOMS.get(env.ROOMS.idFromName(w)).fetch('https://rum/claim', { method: 'POST' });
+        if (r.ok) { code = w; break; }
+      }
+      return new Response(JSON.stringify({ code: code || newCode() }), { headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });
     }
     const m = url.pathname.match(/^\/ws\/([A-Z]{5})$/);
     if (m) {
