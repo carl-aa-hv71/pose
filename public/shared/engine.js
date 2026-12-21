@@ -202,7 +202,7 @@ export class Game {
     if (tied.length) {
       const r = Math.max(...tied), f = pl.filter(x => x.c.r === r).map(x => x.p);
       const can = f.filter(i => this.P(i).hand.length || S.pile.length);
-      this.log('Fight! ' + f.map(i => this.nm(i)).join(' mot '));
+      this.log('Slåss! ' + f.map(i => this.nm(i)).join(' mot '));
       if (!can.length) {
         S.stage = 'won'; S.winner = -1; S.split = f; S.turn = -1; S.tk++; this.changed();
         this.after(1600, () => this.collect());

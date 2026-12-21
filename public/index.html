@@ -75,6 +75,8 @@ h1{font-size:32px;line-height:1.05;margin:0 auto 0 0;font-weight:700}
 .gempty{width:40px;height:57px;border:2px dashed #ffffff40;border-radius:7px}
 .gst b{position:absolute;right:-12px;bottom:-6px;z-index:2;background:#000d;font-size:13px;border-radius:10px;padding:1px 7px}
 #gone>span{font-size:12px;color:var(--dim)}
+.dust{position:fixed;z-index:14;width:var(--d);height:var(--d);margin:calc(var(--d) / -2) 0 0 calc(var(--d) / -2);border-radius:50%;pointer-events:none;background:radial-gradient(circle,#fff4dcf2 0,#e6d2acc4 42%,#0000 72%);filter:blur(1.2px)}
+.shock{position:fixed;z-index:13;width:40px;height:16px;margin:-8px 0 0 -20px;border-radius:50%;pointer-events:none;border:2px solid #fff3d6aa;box-shadow:0 0 14px #ffe9b080}
 #room{position:absolute;top:0;left:50%;width:360px;height:391px;transform-origin:50% 0;transform:translateX(-50%) scale(var(--k,1))}
 #felt{position:absolute;inset:8.5% .5% 1%;border-radius:50%;background:radial-gradient(75% 65% at 45% 38%,#ffffff2e,#00000000 60%),radial-gradient(90% 80% at 50% 50%,#0000 55%,#0000004d),repeating-linear-gradient(90deg,#0000 0 3px,#3b20101a 3px 4px,#0000 4px 11px,#ffffff0d 11px 12px),repeating-linear-gradient(90deg,#b98552 0 62px,#a8743f 62px 64px,#5a3518 64px 66px,#c08b57 66px 126px,#5a3518 126px 128px),#b07b47;box-shadow:0 0 0 7px #7a4a24,0 0 0 9px #4a2b13,0 22px 40px #000b,inset 0 0 26px #0006;transition:box-shadow .2s}
 #felt::before{content:"";position:absolute;inset:8% 6%;border-radius:50%;background:radial-gradient(circle,#ffffff38 0 1.4px,#0000 2px) 0 0/26px 26px,radial-gradient(circle,#ffffff1f 0 1px,#0000 1.6px) 13px 13px/26px 26px,radial-gradient(80% 70% at 45% 38%,#d42a40,#a50f25 75%,#860a1d);box-shadow:inset 0 0 0 7px #8e0b20,inset 0 0 0 10px #f3e6d0,inset 0 0 0 13px #8e0b20,inset 0 0 0 16px #2f6b3a,inset 0 0 0 18px #8e0b20,inset 0 0 30px #0007,0 8px 16px #0007}
@@ -292,8 +294,8 @@ input[type=text]:focus{outline:none;border-color:var(--acc)}
 <div id="home" class="screen">
   <div class="hero">
     <div class="fan" id="fan"></div>
-    <h1>Pöse</h1>
-    <p>Det svenska kortspelet. Sist kvar med kort förlorar.</p>
+    <h1>Pöööse</h1>
+    <p>Den afficiella digitala versionen av kouttspelet från Jönköööping</p>
   </div>
   <div class="box">
     <label for="name">Ditt namn</label>
@@ -399,8 +401,8 @@ input[type=text]:focus{outline:none;border-color:var(--acc)}
 <li>Alla ska ha 3 kort på hand. När du har lagt eller spätt trycker du själv på plockhögen för att dra. Har du inte dragit inom 2 sekunder dras kortet åt dig, så man kan inte vänta ut sista kortet.</li>
 <li>Vinnaren av förra rundan börjar, sedan medurs. Högst kort tar potten till sin hög.</li>
 <li>Vinnaren vänder själv. Fram till dess får alla spä, även vinnaren.</li>
-<li>Lika valör blir fight mellan de högsta lika korten. De lägger ett kort till, och vinnaren tar hela potten.</li>
-<li>Har bara en i fighten kort kvar lägger den ett kort och vinner. Har ingen kort kvar blandas potten och delas ut öppet mellan dem.</li>
+<li>Lika valör betyder att de med de högsta lika korten slåss. De lägger ett kort till, och vinnaren tar hela potten.</li>
+<li>Har bara en av dem som slåss kort kvar lägger den ett kort och vinner. Har ingen kort kvar blandas potten och delas ut öppet mellan dem.</li>
 <li>Spä: när som helst får du lägga ett kort med samma valör som något kort i potten. Det räknas inte i rundan, men du drar ett nytt.</li>
 <li>Chansa: på din tur får du i stället dra översta kortet från plockhögen rakt ut på bordet utan att titta. Då drar du inget nytt. Det går inte när bara sista kortet är kvar.</li>
 <li>Sista kortet i plockhögen blir trumfkortet och läggs dolt.</li>

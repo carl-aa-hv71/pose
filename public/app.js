@@ -218,6 +218,45 @@ function flyIn(el, src) {
   const r = el.getBoundingClientRect(), q = el.closest('#room') ? KS : 1, dx = (src.x - (r.left + r.width / 2)) / q, dy = (src.y - (r.top + r.height / 2)) / q;
   el.animate([{ transform: `translate(${dx}px,${dy}px) rotate(-30deg) scale(.5)`, opacity: .7 }, { transform: 'none', opacity: 1 }], { duration: 440, easing: 'cubic-bezier(.2,.75,.25,1)' });
 }
+// Tungt kort (dam, kung, ess) som läggs i fas 1: kortet lyfts, smäller ned och dammet yr. Inte vid spä.
+const HEAVY = { 12: { s: 1.18, dust: 6, shake: 0, ring: 0, ms: 520 }, 13: { s: 1.35, dust: 11, shake: 3, ring: 1, ms: 620 }, 14: { s: 1.6, dust: 20, shake: 7, ring: 1, ms: 760 } };
+function slam(el, src, r) {
+  const H = HEAVY[r];
+  if (RM.matches || !el.animate) return;
+  if (!H) return flyIn(el, src);
+  const rc = el.getBoundingClientRect(), q = el.closest('#room') ? KS : 1;
+  const dx = src ? (src.x - (rc.left + rc.width / 2)) / q : 0, dy = src ? (src.y - (rc.top + rc.height / 2)) / q : -120;
+  el.animate([
+    { transform: `translate(${dx}px,${dy}px) rotate(-24deg) scale(.55)`, opacity: .8, offset: 0 },
+    { transform: `translate(0,-26px) rotate(-4deg) scale(${H.s})`, opacity: 1, offset: .6, easing: 'cubic-bezier(.6,0,.9,.4)' },
+    { transform: 'none', offset: .8, easing: 'ease-out' },
+    { transform: `scale(${1 + (H.s - 1) * .08},${1 - (H.s - 1) * .08})`, offset: .87 },
+    { transform: 'none', offset: 1 }
+  ], { duration: H.ms, easing: 'linear' });
+  setTimeout(() => impact(el, H, r), H.ms * .8);
+}
+function impact(el, H, r) {
+  const rc = el.getBoundingClientRect(), x = rc.left + rc.width / 2, y = rc.bottom - rc.height * .12;
+  for (let k = 0; k < H.dust; k++) {
+    const d = document.createElement('div'); d.className = 'dust';
+    const a = (k / H.dust) * Math.PI * 2 + Math.random() * .5, sp = (r === 14 ? 70 : r === 13 ? 48 : 30) * (.6 + Math.random() * .7);
+    const sz = (r === 14 ? 34 : r === 13 ? 24 : 16) * (.7 + Math.random() * .6);
+    d.style.cssText = `left:${x}px;top:${y}px;--d:${sz.toFixed(0)}px`;
+    document.body.appendChild(d);
+    const an = d.animate([{ transform: 'translate(0,0) scale(.4)', opacity: .95 }, { transform: `translate(${(Math.cos(a) * sp).toFixed(0)}px,${(Math.sin(a) * sp * .45 - 10).toFixed(0)}px) scale(1.6)`, opacity: 0 }], { duration: 520 + Math.random() * 380, easing: 'cubic-bezier(.15,.7,.3,1)', fill: 'forwards' });
+    an.onfinish = () => d.remove();
+  }
+  if (H.ring) {
+    const s = document.createElement('div'); s.className = 'shock'; s.style.cssText = `left:${x}px;top:${y}px`; document.body.appendChild(s);
+    const an = s.animate([{ transform: 'scale(.6)', opacity: .9 }, { transform: `scale(${r === 14 ? 4.2 : 2.8})`, opacity: 0 }], { duration: r === 14 ? 520 : 420, easing: 'ease-out', fill: 'forwards' });
+    an.onfinish = () => s.remove();
+  }
+  if (H.shake) {
+    const m = H.shake;
+    $('room').animate([{ translate: '0 0' }, { translate: `${-m}px ${m * .6}px` }, { translate: `${m * .8}px ${-m * .4}px` }, { translate: `${-m * .5}px ${m * .3}px` }, { translate: `${m * .25}px 0` }, { translate: '0 0' }], { duration: r === 14 ? 380 : 280, easing: 'ease-out' });
+  }
+  if (r === 14 && navigator.vibrate) try { navigator.vibrate(35); } catch (_) {}
+}
 function flyOut(els, dest) {
   if (RM.matches) return;
   els.forEach((el, k) => {
@@ -273,10 +312,10 @@ function potH() {
 }
 function fightTxt() {
   if (V.phase !== 1 || !(V.stage === 'play' || V.stage === 'judge')) return '';
-  if (V.fight) return 'Fight! ' + V.fighters.map(nm).join(' mot ');
+  if (V.fight) return 'Slåss! ' + V.fighters.map(nm).join(' mot ');
   const n = {}; V.plays.forEach(x => n[x.c.r] = (n[x.c.r] || 0) + 1);
   const pr = Object.keys(n).filter(r => n[r] > 1).map(Number); if (!pr.length) return '';
-  const r = Math.max(...pr); return 'Fight! ' + V.plays.filter(x => x.c.r === r).map(x => nm(x.p)).join(' mot ');
+  const r = Math.max(...pr); return 'Slåss! ' + V.plays.filter(x => x.c.r === r).map(x => nm(x.p)).join(' mot ');
 }
 function revH() {
   const R = V.rev, tc = V.trumpCard, o = V.trumpOwner;
@@ -347,7 +386,13 @@ function render() {
   if (board !== lastBoard) {
     lastBoard = board; $('board').innerHTML = board;
     const now = new Set();
-    $('board').querySelectorAll('[data-pk]').forEach(el => { const k = ph + el.dataset.pk; now.add(k); if (!seen.has(k)) flyIn(el.classList.contains('pi') ? el.firstElementChild : el, srcOf(el.dataset.pk)); });
+    $('board').querySelectorAll('[data-pk]').forEach(el => {
+      const k = ph + el.dataset.pk; now.add(k);
+      if (seen.has(k)) return;
+      const x = ph === 1 && el.classList.contains('pi') ? V.pot.find(x => K(x.c) === el.dataset.pk) : null;
+      if (x && x.k !== 's' && x.c.r >= 12) slam(el.firstElementChild, srcOf(el.dataset.pk), x.c.r);
+      else flyIn(el.classList.contains('pi') ? el.firstElementChild : el, srcOf(el.dataset.pk));
+    });
     seen = now;
   }
   const gone = ph !== 'end' ? ROOM.seats.findIndex((s, i) => i !== i0 && !s.bot && !s.online && !(V.out && V.out[i])) : -1;
