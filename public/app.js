@@ -306,9 +306,16 @@ function seatH(i, small) {
 }
 const rot = c => ((c.r * 7 + 'shcd'.indexOf(c.s) * 5) % 9 - 4) * 1.7;
 function potH() {
+  // Större kort i potten; får de inte plats på en rad läggs de i två rader (de senaste längst fram).
   const n = V.pot.length; if (!n) return '';
-  const W = Math.min(($('board').clientWidth || 320) * (V.n > 6 ? 0.62 : 0.8), 420), cw = 54, step = n > 1 ? Math.min(cw * 0.48, (W - cw) / (n - 1)) : 0;
-  return `<div class="pot" style="width:${cw + step * (n - 1)}px">${V.pot.map((x, k) => `<div class="pi${x.k === 's' ? ' sp' : ''}" data-pk="${K(x.c)}" style="left:${(k * step).toFixed(1)}px;transform:rotate(${rot(x.c)}deg)">${cardH(x.c)}</div>`).join('')}</div>`;
+  const bw = $('board').clientWidth || 340, cw = V.n > 4 ? 60 : 68, W = Math.min(bw * 0.6, V.n > 4 ? 190 : 214), minStep = cw * 0.42;
+  const rows = n > 1 && (W - cw) / (n - 1) < minStep ? 2 : 1, per = Math.ceil(n / rows);
+  const step = per > 1 ? Math.min(cw * 0.5, (W - cw) / (per - 1)) : 0, dy = Math.round(cw * 0.74);
+  const width = cw + step * (per - 1), ch = Math.round(cw * 1.42);
+  return `<div class="pot" style="width:${width.toFixed(0)}px;--cw:${cw}px;--ph:${ch + 20 + (rows - 1) * dy}px">${V.pot.map((x, k) => {
+    const r = k < per ? 0 : 1, j = r ? k - per : k, x0 = r ? (per - (n - per)) * step / 2 : 0;
+    return `<div class="pi${x.k === 's' ? ' sp' : ''}" data-pk="${K(x.c)}" style="left:${(x0 + j * step).toFixed(1)}px;top:${4 + r * dy}px;transform:rotate(${rot(x.c)}deg)">${cardH(x.c)}</div>`;
+  }).join('')}</div>`;
 }
 function fightTxt() {
   if (V.phase !== 1 || !(V.stage === 'play' || V.stage === 'judge')) return '';
@@ -340,7 +347,7 @@ function render() {
   for (let k = sel.length - 1; k >= 0; k--) if (!hand.some(c => K(c) === sel[k])) sel.splice(k, 1);
   // platser
   const S = $('seats'), opp = n - 1, small = opp > 5;
-  $('room').classList.toggle('many', small);
+  $('room').classList.toggle('many', small); $('room').classList.toggle('p1', ph === 1);
   if (S.childElementCount !== opp) S.innerHTML = Array.from({ length: opp }, (_, r) => `<div class="seat" id="seat-${(i0 + r + 1) % n}"></div>`).join('');
   for (let r = 1; r <= opp; r++) {
     const i = (i0 + r) % n, el = $('seat-' + i), p = seatPos(r, opp);
