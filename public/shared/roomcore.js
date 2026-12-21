@@ -4,7 +4,10 @@ import { Game } from './engine.js';
 import { BOTS } from './bots.js';
 
 export const MINP = 3, MAXP = 6;
-export const QUOTES = ['De passar i min svit!', 'Gniddass', 'Den drog maskar', '10-or slåss alltid', 'Rakt upp', 'Klöver som du behöver', 'Hjärter så de stjärter', 'Rutger så de shutger', 'Jaha, den ville du ha', 'Sån tur skulle man ha!'];
+export const QUOTES = ['De passar i min svit!', 'Gniddass', 'Den drog maskar', '10-or slåss alltid', 'Rakt upp', 'Klöver som du behöver', 'Hjärter så de stjärter', 'Rutger så de shutger', 'Jaha, den ville du ha', 'Sån tur skulle man ha!', 'Där bytte jag upp mig!'];
+// Fas där citatet får användas (null = alltid). Fas 2 räknas även när partiet är slut.
+const QPHASE = [null, 1, 2, 1, 2, null, null, null, null, null, 2];
+export const quoteOk = (q, phase) => QPHASE[q] == null || QPHASE[q] === (phase === 'end' ? 2 : phase);
 export const DROP_MS = 15000;   // så länge väntar partiet på den som tappat anslutningen
 const BOT_NAMES = ['Astrid', 'Bosse', 'Greta', 'Sixten', 'Majken', 'Ture', 'Gunnel', 'Holger', 'Doris', 'Ingrid'];
 const clean = s => String(s || '').replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, 16);
@@ -116,6 +119,7 @@ export class RoomCore {
         // Snabbcitat: skickas till alla vid bordet. Högst ett per 1,2 sekunder och spelare.
         const q = m.q, now = this.env.now(), s = this.seats[i];
         if (!Number.isInteger(q) || q < 0 || q >= QUOTES.length || (s.saidAt != null && now - s.saidAt < 1200)) return;
+        if (!quoteOk(q, this.game ? this.game.S.phase : null)) return;
         s.saidAt = now;
         for (const t of this.seats) if (!t.bot && t.conn != null) this.env.send(t.conn, { t: 'say', p: i, q });
         return;

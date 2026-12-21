@@ -1,7 +1,7 @@
 // Pöse – appen: startsida, lobby och bordet. Pratar med servern via WebSocket,
 // eller med ett lokalt rum (spel mot bottar utan internet).
 import { SYM, SN, RN, K, ct } from './shared/engine.js';
-import { RoomCore, QUOTES } from './shared/roomcore.js';
+import { RoomCore, QUOTES, quoteOk } from './shared/roomcore.js';
 
 const $ = id => document.getElementById(id);
 const esc = t => String(t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -99,7 +99,8 @@ function bubble(p, text) {
 }
 function sayMenu(open) {
   const m = $('saymenu'); m.hidden = !open; $('saybtn').classList.toggle('open', open);
-  if (open && !m.childElementCount) m.innerHTML = QUOTES.map((q, k) => `<button data-a="q" data-q="${k}">${esc(q)}</button>`).join('');
+  // Vissa citat passar bara i en viss fas.
+  if (open) m.innerHTML = QUOTES.map((q, k) => quoteOk(k, V && V.phase) ? `<button data-a="q" data-q="${k}">${esc(q)}</button>` : '').join('');
 }
 document.addEventListener('pointerdown', e => { if (!$('saymenu').hidden && !e.target.closest('#saymenu,#saybtn')) sayMenu(false); });
 function alarm(t, s) { const el = $('alarm'); el.innerHTML = `<b>${esc(t)}</b><span>${esc(s)}</span>`; el.classList.remove('go'); void el.offsetWidth; el.classList.add('go'); }
@@ -467,6 +468,12 @@ function fit() {
 try { new ResizeObserver(() => { fit(); if (V) render(); }).observe($('stage')); } catch (_) { addEventListener('resize', fit); }
 
 // ---------------------------------------------------------------- styrning
+// Hela stegen (sammanhängande kort i samma färg på handen) som kortet ingår i, lägst först.
+function runOf(c) {
+  const h = myHand().filter(x => x.s === c.s), has = r => h.some(x => x.r === r);
+  let lo = c.r, hi = c.r; while (has(lo - 1)) lo--; while (has(hi + 1)) hi++;
+  const out = []; for (let r = lo; r <= hi; r++) out.push(K(h.find(x => x.r === r))); return out;
+}
 function tap(k) {
   const c = V.hand.find(x => K(x) === k); if (!c) return;
   if (V.phase === 1) { const was = sel[0] === k; sel.length = 0; if (!was) sel.push(k); return render(); }
@@ -484,9 +491,7 @@ function tap(k) {
       const keep = selCards().filter(x => x.s === c.s && x.r < c.r).map(K); sel.length = 0; sel.push(...keep);
     } else {
       // Tryck på ett nytt kort: hela stegen det sitter i markeras.
-      const h = myHand().filter(x => x.s === c.s), has = r => h.some(x => x.r === r);
-      let lo = c.r, hi = c.r; while (has(lo - 1)) lo--; while (has(hi + 1)) hi++;
-      sel.length = 0; for (let r = lo; r <= hi; r++) sel.push(K(h.find(x => x.r === r)));
+      sel.length = 0; sel.push(...runOf(c));
     }
     render();
   }
@@ -527,10 +532,16 @@ function endDrag(e, cancel) {
 }
 H.addEventListener('pointerdown', e => {
   const el = e.target.closest('[data-k]'); if (!el || e.button > 0 || drag || !V) return;
-  const k0 = el.dataset.k, multi = V.phase === 2 && sel.length > 1 && sel.includes(k0);
-  const keys = multi ? selCards().sort((a, b) => a.r - b.r).map(K) : [k0];
+  const k0 = el.dataset.k, c0 = V.hand.find(x => K(x) === k0);
+  let keys = [k0], setSel = false;
+  if (V.phase === 2 && sel.length > 1 && sel.includes(k0)) keys = selCards().sort((a, b) => a.r - b.r).map(K);
+  else if (V.phase === 2 && myTurn() && !V.turning && c0 && c0.s !== V.trumpSuit && beats(c0, topCard())) {
+    // Dra ett kort som inte är trumf: hela stegen följer med, som när man trycker.
+    keys = runOf(c0); setSel = keys.length > 1;
+  }
+  const multi = keys.length > 1;
   const html = multi ? keys.map(k => { const c = V.hand.find(x => K(x) === k); return cardH(c, c.s === V.trumpSuit ? 'trf' : ''); }).join('') : el.outerHTML;
-  drag = { k: k0, keys, x: e.clientX, y: e.clientY, id: e.pointerId, g: null, html };
+  drag = { k: k0, keys, x: e.clientX, y: e.clientY, id: e.pointerId, g: null, html, setSel };
   try { H.setPointerCapture(e.pointerId); } catch (_) {}
 });
 H.addEventListener('pointermove', e => {
@@ -539,6 +550,7 @@ H.addEventListener('pointermove', e => {
     if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 10) return;
     if (!(V.phase === 1 || (V.phase === 2 && myTurn()))) { drag.dead = 1; return; }
     if (drag.dead) return;
+    if (drag.setSel) { sel.length = 0; sel.push(...drag.keys); }
     const g = document.createElement('div'); g.className = 'ghost'; g.innerHTML = drag.html; document.body.appendChild(g); drag.g = g; render();
   }
   drag.g.style.left = e.clientX + 'px'; drag.g.style.top = e.clientY + 'px';
