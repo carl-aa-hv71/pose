@@ -186,6 +186,17 @@ h1{font-size:32px;line-height:1.05;margin:0 auto 0 0;font-weight:700}
 .bad{color:#ff9aa2;font-style:normal}
 .sk{display:flex;flex-wrap:wrap;row-gap:6px;margin-top:6px;padding-right:14px}
 .sk .card{--w:40px;margin-right:-14px}
+.trl{color:var(--dim);margin:2px 0 6px}
+.skb{padding:12px 0 6px;border-top:1px solid #ffffff1c}
+.skh{display:flex;align-items:center;gap:12px;margin-bottom:10px}
+.skh .av{width:54px;height:54px;font-size:24px}
+.skh b{display:block;font-size:20px}
+.skh div span{color:var(--dim);font-size:15px}
+.sk2{display:flex;flex-wrap:wrap;gap:8px 0;padding-right:10px;min-height:60px}
+.sk2 .card{--w:48px;margin-right:-6px}
+.sk2.big .card{--w:60px;margin-right:-8px}
+.sk2 .card.nw{animation:sknew .45s cubic-bezier(.3,1.5,.5,1)}
+@keyframes sknew{0%{transform:translateY(-40px) scale(.5) rotate(-12deg);opacity:0}100%{transform:none;opacity:1}}
 .note{color:var(--dim)}
 
 .screen,#app{height:100%;display:flex;flex-direction:column;max-width:760px;margin:0 auto;padding:env(safe-area-inset-top,0px) max(12px,env(safe-area-inset-right,0px)) 0 max(12px,env(safe-area-inset-left,0px))}

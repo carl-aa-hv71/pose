@@ -324,8 +324,22 @@ function fightTxt() {
   const pr = Object.keys(n).filter(r => n[r] > 1).map(Number); if (!pr.length) return '';
   const r = Math.max(...pr); return 'Slåss! ' + V.plays.filter(x => x.c.r === r).map(x => nm(x.p)).join(' mot ');
 }
+let revSeen = {};
+function skitH() {
+  // Under utdelningen: bara de som får skit, med stor ikon och stora kort. Nya kort poppar in.
+  const R = V.rev, tc = V.trumpCard, big = R.fails.length <= 2;
+  const one = R.one ? `<p class="note">Bara en under gränsen: alla femmor och trumf 2–6 delas ut${R.outN ? `, och ${R.outN} andra 2–4:or läggs i vändhögen` : ''}.</p>` : '';
+  const blocks = R.fails.map(i => {
+    const d = R.dealt[i] || [], was = revSeen[i] || 0;
+    return `<div class="skb"><div class="skh"><span class="av" style="background:${COL[i % COL.length]}">${esc(V.names[i][0])}</span><div><b>${esc(nm(i))}</b><span>${d.length ? 'får ' + d.length + ' skitkort' : 'väntar på skit'}</span></div></div><div class="sk2${big ? ' big' : ''}">${d.map((c, k) => cardH(c, k >= was ? 'nw' : '')).join('')}</div></div>`;
+  }).join('');
+  R.fails.forEach(i => revSeen[i] = (R.dealt[i] || []).length);
+  return `<div class="panel"><h2>${R.done ? 'Skiten är utdelad' : 'Skiten delas ut'}</h2><p class="trl">Trumf <b>${SN[tc.s]}</b> · gränsen ${R.lim} kort${R.done ? ' · fas 2 börjar strax' : ''}</p>${blocks}${one}</div>`;
+}
 function revH() {
   const R = V.rev, tc = V.trumpCard, o = V.trumpOwner;
+  if (R.fails.length && (R.dealing || R.done)) return skitH();
+  revSeen = {};
   const rows = V.names.map((_, i) => {
     const f = R.fails.includes(i), d = R.dealt[i] || [];
     return `<div class="row"><span class="av" style="background:${COL[i % COL.length]}">${esc(V.names[i][0])}</span><div class="rc"><b>${esc(nm(i))}</b> <span>${R.counts[i]} kort · ${f ? '<em class="bad">under gränsen</em>' : 'klarar sig'}${d.length ? ' · får ' + d.length + ' skitkort' : ''}</span>${d.length ? `<div class="sk">${d.map(c => cardH(c)).join('')}</div>` : ''}</div></div>`;

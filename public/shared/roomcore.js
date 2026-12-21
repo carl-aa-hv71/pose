@@ -4,7 +4,7 @@ import { Game } from './engine.js';
 import { BOTS } from './bots.js';
 
 export const MINP = 3, MAXP = 6;
-export const QUOTES = ['De passar i min svit!', 'Gniddass', 'Den drog maskar', '10-or slåss alltid', 'Rakt upp', 'Klöver som du behöver', 'Hjärter så de stjärter', 'Rutger så de shutger', 'Jaha, den ville du ha'];
+export const QUOTES = ['De passar i min svit!', 'Gniddass', 'Den drog maskar', '10-or slåss alltid', 'Rakt upp', 'Klöver som du behöver', 'Hjärter så de stjärter', 'Rutger så de shutger', 'Jaha, den ville du ha', 'Sån tur skulle man ha!'];
 export const DROP_MS = 15000;   // så länge väntar partiet på den som tappat anslutningen
 const BOT_NAMES = ['Astrid', 'Bosse', 'Greta', 'Sixten', 'Majken', 'Ture', 'Gunnel', 'Holger', 'Doris', 'Ingrid'];
 const clean = s => String(s || '').replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, 16);
