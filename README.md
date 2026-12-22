@@ -86,12 +86,16 @@ servern avgör vem som hann först vid spä och sista kortet.
 Spelet mot bottar utan internet kör exakt samma kod direkt i telefonen.
 
 ### Bottarna
-- **Svår** (standard): fas 1 med sannolikhetsräkning på pottar och fighter, fas 2 med
-  framåtblick – för varje möjligt drag spelas resten av partiet igenom ett 50-tal gånger
-  med gissade motståndarhänder, och draget som oftast undviker att bli Pöse väljs.
-- **Lätt**: bottarna från den första versionen.
+- **Svår** (standard, `public/shared/bot4.js`): byggd efter dokumentet "Strategi för Pöse".
+  Fas 1 med potpoäng, en värdeformel för varje kort, regler för spä och chansa och jakt på
+  trumfkortet. Fas 2 med regler (utspel, trumfbalans, duell) plus simulering: 50 omgångar per
+  beslut, och simuleringen får bara ändra regelns drag om skillnaden är tydlig (8 av 50).
+  Botten minns allt som har legat öppet (`S.known` i motorn), men aldrig andras dolda kort.
+  Den spär efter ungefär 1 sekund när 1–2 kort är kvar i högen.
+- **Lätt**: förra versionens svåra bott (`v3` i `bots.js`).
 
 Bottarna tar minst 2 sekunder per drag. Värden kan växla nivå per bott i lobbyn.
+Kontrollfallen ur strategidokumentet: `node test/bot4cases.js`. Turnering: `npm run botar`.
 
 ### Om någon tappar anslutningen
 Partiet väntar i 15 sekunder (så att en kort nätverksblinkning inte förstör partiet).

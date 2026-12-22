@@ -5,8 +5,8 @@
   "scripts": {
     "dev": "wrangler dev",
     "deploy": "wrangler deploy",
-    "test": "node test/room.js && node test/sim.js 200",
-    "botar": "node test/sim.js 400 v3 v1 3,4,5,6"
+    "test": "node test/bot4cases.js && node test/room.js && node test/sim.js 200 v4 v3 4",
+    "botar": "node test/sim.js 1000 v4 v3 3,4,5,6"
   },
   "devDependencies": {
     "wrangler": "^4.176.0"

@@ -3,6 +3,7 @@
 // v2 = nya bottar: värderar handen som "hur många drag behövs för att bli av med den",
 //      räknar på gränsen i fas 1 och sparar trumf till när de gör nytta.
 import { K } from './engine.js';
+import { v4, v4rules } from './bot4.js';
 
 const sameCard = (a, b) => a.s === b.s && a.r === b.r;
 
@@ -365,4 +366,5 @@ export const v3old = { play1: (g, i) => play1P(g, i, P1old), spa: v1.spa, play2:
 export const v3 = { play1: v1.play1, spa: v1.spa, play2: (g, i) => preferLow(g, i, mcPlay2(g, i)) };
 
 // Nivåer som går att välja i lobbyn.
-export const BOTS = { v1, v3, v3old, latt: v1, svar: v3 };
+// Nivåer i lobbyn: lätt = förra svåra (v3), svår = nya (v4, se bot4.js).
+export const BOTS = { v1, v3, v3old, v4, v4rules, latt: v3, svar: v4 };

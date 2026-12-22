@@ -38,7 +38,7 @@ export class Game {
       fight: false, fighters: [], leader: Number.isInteger(env.leader) && env.leader >= 0 && env.leader < n ? env.leader : Math.floor(this.rng() * n), winner: -1, split: null, sd: null,
       trumpOwner: -1, trumpCard: null, trumpSuit: null, rev: null,
       table: [], cnt: n, turning: false, flipped: false, nextLead: -1,
-      outs: [], loser: -1, log: [], gone: 0, goneCards: [], last: null, stall: 0, picked: {}, dl: {}, seq: 0, chq: null,
+      outs: [], loser: -1, log: [], gone: 0, goneCards: [], last: null, stall: 0, picked: {}, dl: {}, seq: 0, chq: null, known: Array.from({ length: n }, () => []),
     };
     for (let k = 0; k < 3; k++) for (let i = 0; i < n; i++) this.S.players[i].hand.push(this.S.pile.pop());
     this.log(this.nm(this.S.leader) + ' börjar.');
@@ -64,6 +64,10 @@ export class Game {
     this.botTick();
     if (this.env.onChange) this.env.onChange();
   }
+  // Offentligt minne: kort som alla har sett hamna hos spelare j (pottar, skit, plockade kort, trumfkortet).
+  // Kort som låg kvar på hand när fas 1 tog slut hamnar aldrig här. Bottar får läsa detta, inte andras händer.
+  know(j, c) { const k = K(c); if (!this.S.known[j].includes(k)) this.S.known[j].push(k); }
+  forget(c) { const k = K(c); for (const a of this.S.known) { const x = a.indexOf(k); if (x >= 0) a.splice(x, 1); } }
   take(i, c) { const h = this.P(i).hand, k = h.findIndex(x => sameCard(x, c)); if (k >= 0) h.splice(k, 1); return k >= 0; }
   findInHand(i, key) { return this.P(i).hand.find(x => K(x) === key); }
 
@@ -147,7 +151,8 @@ export class Game {
       S.chq = { p: i, c };
       this.log(this.nm(i) + ' chansar och drar ' + ct(c) + ', som går att spä');
       if (this.isBot(i)) {
-        const top = Math.max(-1, ...S.plays.map(x => x.c.r)), v = c.r > top ? 'lagg' : 'spa', key = S.tk;
+        const b = this.brain(i), top = Math.max(-1, ...S.plays.map(x => x.c.r)), key = S.tk;
+        const v = b.chval ? (b.chval(this, i, c) === 'spa' ? 'spa' : 'lagg') : c.r > top ? 'lagg' : 'spa';
         this.after(this.rnd(900, 1500), () => { if (S.chq && S.chq.p === i && S.tk === key) this.chval(i, v); });
       }
       this.changed();
@@ -229,7 +234,7 @@ export class Game {
     this.after(400, () => {
       if (S.phase !== 1 || S.stage !== 'won' || S.winner !== w) return;
       const now = this.env.now();
-      if ((now - this.potT > 1800 && !this.botBusy[w]) || now - t0 > 7000) { this.log(this.nm(w) + ' vänder.'); this.collect(); }
+      if ((now - this.potT > 1800 && !this.botBusy[w]) || now - t0 > 12000) { this.log(this.nm(w) + ' vänder.'); this.collect(); }
       else this.botWait(w, t0);
     });
   }
@@ -255,7 +260,7 @@ export class Game {
       this.after(1400, () => this.splitNext());
       return;
     } else {
-      this.P(w).won.push(...S.pot.map(x => x.c)); S.pot = [];
+      this.P(w).won.push(...S.pot.map(x => x.c)); S.pot.forEach(x => this.know(w, x.c)); S.pot = [];
       this.ev({ t: 'collect', to: [w] });
       this.log(this.nm(w) + ' tar ' + n + ' kort.'); S.leader = w;
     }
@@ -274,7 +279,7 @@ export class Game {
     }
     D.done = true; this.changed();
     this.after(2200, () => {
-      D.to.forEach(i => { this.P(i).won.push(...D.dealt[i]); this.log(this.nm(i) + ' får ' + D.dealt[i].map(ct).join(' ')); });
+      D.to.forEach(i => { this.P(i).won.push(...D.dealt[i]); D.dealt[i].forEach(c => this.know(i, c)); this.log(this.nm(i) + ' får ' + D.dealt[i].map(ct).join(' ')); });
       S.leader = D.to[0]; S.split = null; S.sd = null; S.stage = 'won';
       if (!S.pile.length && S.players.some(p => p.hand.length <= 1)) return this.endPhase1();
       this.startRound();
@@ -287,7 +292,7 @@ export class Game {
     S.players.forEach(p => { p.won.push(...p.hand); p.hand = []; });
     S.dl = {};
     const o = S.trumpOwner, tc = this.P(o).trump;
-    this.P(o).won.push(tc); this.P(o).trump = null;
+    this.P(o).won.push(tc); this.P(o).trump = null; this.know(o, tc);
     S.phase = 'rev'; S.turn = -1; S.trumpCard = tc; S.trumpSuit = tc.s; S.tk++;
     const counts = S.players.map(p => p.won.length);
     const fails = this.seats((o + 1) % S.n).filter(i => counts[i] < tc.r);
@@ -306,6 +311,7 @@ export class Game {
     const isOut = R.one ? c => c.r <= 4 && c.s !== T : () => false;
     let nOut = 0;
     S.players.forEach(p => { p.won = p.won.filter(c => isSkit(c) ? (sk.push(c), false) : isOut(c) ? (S.goneCards.push(c), nOut++, false) : true); });
+    sk.forEach(c => this.forget(c)); S.goneCards.forEach(c => this.forget(c));
     if (nOut) { S.gone += nOut; R.outN = nOut; this.log(nOut + ' kort (2–4:or utom trumf) läggs i vändhögen.'); }
     R.queue = this.shuffle(sk); R.k = 0; R.dealing = true; R.fails.forEach(i => R.dealt[i] = []);
     this.log('Skiten delas ut.');
@@ -317,7 +323,7 @@ export class Game {
     if (S.phase !== 'rev') return;
     if (!R.queue.length) { R.done = true; this.changed(); this.after(2800, () => this.startPhase2()); return; }
     const i = R.fails[R.k++ % R.fails.length], c = R.queue.shift();
-    R.dealt[i].push(c); this.P(i).won.push(c);
+    R.dealt[i].push(c); this.P(i).won.push(c); this.know(i, c);
     this.changed();
     this.after(R.one ? 230 : 920, () => this.dealNext());
   }
@@ -381,7 +387,7 @@ export class Game {
   play2(i, cs) {
     const S = this.S;
     cs = [...cs].sort((a, b) => a.r - b.r);
-    cs.forEach(c => this.take(i, c));
+    cs.forEach(c => { this.take(i, c); this.forget(c); });
     S.table.push({ p: i, cards: cs });
     this.log(this.nm(i) + ' lägger ' + cs.map(ct).join(' '));
     S.last = { p: i, t: 'lade', cards: cs.slice() };
@@ -397,7 +403,7 @@ export class Game {
     const S = this.S;
     const n = this.groups()[0]; if (!n) return false;
     const cs = S.table.splice(0, n).flatMap(x => x.cards);
-    this.P(i).hand.push(...cs); this.sortH(this.P(i).hand);
+    this.P(i).hand.push(...cs); this.sortH(this.P(i).hand); cs.forEach(c => this.know(i, c));
     S.picked[i] = cs.map(K); S.stall++;
     this.log(this.nm(i) + ' plockar ' + cs.map(ct).join(' '));
     S.last = { p: i, t: 'plockade', cards: cs.slice() };
@@ -490,11 +496,19 @@ export class Game {
       this.after(this.rnd(BOT_MIN_MS, BOT_MIN_MS + 900), () => {
         if (S.phase !== 1 || S.stage !== 'play' || S.tk !== key || S.turn !== i || S.chq) return;
         if (!this.P(i).hand.length && !S.pile.length) return this.advance();
-        const d = this.brain(i).play1(this, i);
-        if (d && d.chansa && this.chansa(i)) return;
-        if (d && d.card && this.P(i).hand.some(x => sameCard(x, d.card)) && this.play1(i, d.card)) return;
-        const h = this.P(i).hand;
-        if (h.length) this.play1(i, h[0]); else if (!this.chansa(i)) this.advance();
+        const b = this.brain(i);
+        if (b.spaFirst && !this.botBusy[i]) {
+          // Spä först, dra, och lägg sedan (till exempel för att komma åt trumfkortet).
+          const s = b.spa(this, i);
+          if (s && s.card && this.canSpa(s.card) && this.spa(i, s.card)) {
+            this.after(this.rnd(1000, 1400), () => {
+              if (S.phase !== 1 || S.stage !== 'play' || S.tk !== key || S.turn !== i || S.chq) return;
+              this.botPlay1(i);
+            });
+            return;
+          }
+        }
+        this.botPlay1(i);
       });
     } else if (S.phase === 2 && !S.turning) {
       this.botPlan[i] = S.tk; const key = S.tk;
@@ -508,6 +522,16 @@ export class Game {
     }
   }
 
+  botPlay1(i) {
+    const S = this.S;
+    if (!this.P(i).hand.length && !S.pile.length) return this.advance();
+    const d = this.brain(i).play1(this, i);
+    if (d && d.chansa && this.chansa(i)) return;
+    if (d && d.card && this.P(i).hand.some(x => sameCard(x, d.card)) && this.play1(i, d.card)) return;
+    const h = this.P(i).hand;
+    if (h.length) this.play1(i, h[0]); else if (!this.chansa(i)) this.advance();
+  }
+
   botSpa() {
     const S = this.S;
     if (this.dead || S.phase !== 1 || !S.pot.length || !S.pile.length) return;
@@ -517,7 +541,7 @@ export class Game {
       if (!d) continue;
       this.botBusy[i] = true;
       const c = d.card;
-      this.after(d.mine ? this.rnd(2000, 2600) : this.rnd(2000, 3500), () => {
+      this.after(d.fast ? this.rnd(950, 1100) : d.mine ? this.rnd(2000, 2600) : this.rnd(2000, 3500), () => {
         this.botBusy[i] = false;
         if (S.phase === 1 && S.pile.length && this.P(i).hand.some(x => sameCard(x, c)) && this.canSpa(c)) this.spa(i, c);
       });
