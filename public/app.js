@@ -325,7 +325,17 @@ function fightTxt() {
   const pr = Object.keys(n).filter(r => n[r] > 1).map(Number); if (!pr.length) return '';
   const r = Math.max(...pr); return 'Slåss! ' + V.plays.filter(x => x.c.r === r).map(x => nm(x.p)).join(' mot ');
 }
-let revSeen = {};
+let revSeen = {}, splitSeen = {};
+function splitH() {
+  // Lika i slutet av fas 1: potten delas ut öppet, vartannat kort, till dem som slogs.
+  const D = V.sd;
+  const blocks = D.to.map(i => {
+    const d = D.dealt[i] || [], was = splitSeen[i] || 0;
+    return `<div class="skb"><div class="skh"><span class="av" style="background:${COL[i % COL.length]}">${esc(V.names[i][0])}</span><div><b>${esc(nm(i))}</b><span>${d.length ? 'får ' + d.length + ' kort' : 'väntar'}</span></div></div><div class="sk2 big">${d.map((c, k) => cardH(c, k >= was ? 'nw' : '')).join('')}</div></div>`;
+  }).join('');
+  D.to.forEach(i => splitSeen[i] = (D.dealt[i] || []).length);
+  return `<div class="panel"><h2>${D.done ? 'Potten är delad' : 'Lika – potten delas'}</h2><p class="trl">Korten tog slut under slåss. De ${D.total} korten blandas och delas ut vartannat.</p>${blocks}</div>`;
+}
 function skitH() {
   // Under utdelningen: bara de som får skit, med stor ikon och stora kort. Nya kort poppar in.
   const R = V.rev, tc = V.trumpCard, big = R.fails.length <= 2;
@@ -452,7 +462,8 @@ function render() {
   const ak = V.turn + ':' + V.table.length + ':' + hand.length;
   if (ph === 2 && myTurn() && !V.turning && H.scrollWidth > H.clientWidth && autoKey !== ak) { autoKey = ak; const el = H.querySelector('.card:not(.dim)'); if (el) { const hr = H.getBoundingClientRect(), r = el.getBoundingClientRect(); H.scrollLeft += r.left - hr.left - 24; } }
   moreH();
-  const ov = ph === 'rev' ? revH() : ph === 'end' ? endH() : '';
+  if (!(ph === 1 && V.sd)) splitSeen = {};
+  const ov = ph === 'rev' ? revH() : ph === 'end' ? endH() : ph === 1 && V.sd ? splitH() : '';
   if ($('ov').innerHTML !== ov) $('ov').innerHTML = ov;
   $('ov').hidden = !ov;
 }

@@ -35,7 +35,7 @@ export class Game {
       n, phase: 1,
       players: players.map(p => ({ name: p.name, bot: p.bot || false, hand: [], won: [], trump: null, out: false })),
       pile: deck, pot: [], plays: [], order: [], oi: 0, turn: -1, tk: 0, stage: 'play',
-      fight: false, fighters: [], leader: Number.isInteger(env.leader) && env.leader >= 0 && env.leader < n ? env.leader : Math.floor(this.rng() * n), winner: -1, split: null,
+      fight: false, fighters: [], leader: Number.isInteger(env.leader) && env.leader >= 0 && env.leader < n ? env.leader : Math.floor(this.rng() * n), winner: -1, split: null, sd: null,
       trumpOwner: -1, trumpCard: null, trumpSuit: null, rev: null,
       table: [], cnt: n, turning: false, flipped: false, nextLead: -1,
       outs: [], loser: -1, log: [], gone: 0, goneCards: [], last: null, stall: 0, picked: {}, dl: {}, seq: 0, chq: null,
@@ -245,11 +245,15 @@ export class Game {
     if (S.phase !== 1 || S.stage !== 'won') return;
     const w = S.winner, n = S.pot.length;
     if (S.split) {
-      const f = S.split, cs = this.shuffle(S.pot.map(x => x.c)), got = f.map(() => []);
-      cs.forEach((c, k) => got[k % f.length].push(c));
-      f.forEach((i, k) => { this.P(i).won.push(...got[k]); this.log(this.nm(i) + ' får ' + got[k].map(ct).join(' ')); });
-      this.ev({ t: 'collect', to: f.slice() });
-      S.pot = []; S.leader = f[0]; S.split = null;
+      // Lika och inga kort kvar: potten blandas och delas ut öppet, vartannat kort, som skiten.
+      const f = S.split;
+      S.sd = { to: f.slice(), queue: this.shuffle(S.pot.map(x => x.c)), dealt: {}, k: 0, done: false };
+      f.forEach(i => S.sd.dealt[i] = []);
+      S.pot = []; S.stage = 'split'; S.tk++;
+      this.log('Potten delas mellan ' + f.map(i => this.nm(i)).join(' och ') + '.');
+      this.changed();
+      this.after(1400, () => this.splitNext());
+      return;
     } else {
       this.P(w).won.push(...S.pot.map(x => x.c)); S.pot = [];
       this.ev({ t: 'collect', to: [w] });
@@ -257,6 +261,24 @@ export class Game {
     }
     if (!S.pile.length && S.players.some(p => p.hand.length <= 1)) return this.endPhase1();
     this.startRound();
+  }
+
+  splitNext() {
+    const S = this.S, D = S.sd;
+    if (!D || S.phase !== 1) return;
+    if (D.k < D.queue.length) {
+      const c = D.queue[D.k], i = D.to[D.k % D.to.length]; D.k++;
+      D.dealt[i].push(c); this.changed();
+      this.after(800, () => this.splitNext());
+      return;
+    }
+    D.done = true; this.changed();
+    this.after(2200, () => {
+      D.to.forEach(i => { this.P(i).won.push(...D.dealt[i]); this.log(this.nm(i) + ' får ' + D.dealt[i].map(ct).join(' ')); });
+      S.leader = D.to[0]; S.split = null; S.sd = null; S.stage = 'won';
+      if (!S.pile.length && S.players.some(p => p.hand.length <= 1)) return this.endPhase1();
+      this.startRound();
+    });
   }
 
   // ==================== GRÄNSEN OCH SKITEN ====================
@@ -514,7 +536,7 @@ export class Game {
       chq: S.chq ? { p: S.chq.p, c: S.chq.c } : null,
       pile: S.pile.length, pot: S.pot.map(x => ({ c: x.c, p: x.p, k: x.k, ch: x.ch || 0 })),
       plays: S.plays.map(x => ({ c: x.c, p: x.p })),
-      stage: S.stage, turn: S.turn, fight: S.fight, fighters: S.fighters.slice(), winner: S.winner, split: S.split,
+      stage: S.stage, turn: S.turn, fight: S.fight, fighters: S.fighters.slice(), winner: S.winner, split: S.split, sd: S.sd ? { to: S.sd.to.slice(), dealt: S.sd.dealt, done: S.sd.done, total: S.sd.queue.length } : null,
       trumpOwner: S.trumpOwner, trumpSuit: S.phase === 1 ? null : S.trumpSuit, trumpCard: S.phase === 1 ? null : S.trumpCard,
       rev: S.rev ? { lim: S.rev.lim, counts: S.rev.counts, fails: S.rev.fails, dealt: S.rev.dealt, dealing: S.rev.dealing, done: S.rev.done } : null,
       table: S.table, cnt: S.cnt, turning: S.turning, flipped: S.flipped, groups: S.phase === 2 ? this.groups() : [],
