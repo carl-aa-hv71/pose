@@ -180,6 +180,8 @@ h1{font-size:32px;line-height:1.05;margin:0 auto 0 0;font-weight:700}
 #logl{padding-left:22px;margin:8px 0;font-size:15px}
 #logl li{padding:3px 0;border-bottom:1px solid #ffffff14}
 #logl li:first-child{color:var(--acc)}
+.xbtn{position:sticky;top:0;float:right;z-index:2;width:40px;min-height:40px;padding:0;margin:-8px -8px 0 8px;border-radius:50%;display:grid;place-items:center;background:#00000055;color:#fff;opacity:.85}
+.xbtn:active{opacity:1;background:#00000080}
 .panel{background:#0e4430;border-radius:18px;padding:18px;max-width:460px;width:100%;max-height:92%;overflow:auto;box-shadow:0 10px 40px #000b}
 .panel h2{margin:0 0 6px;font-size:26px;line-height:1.1}
 .panel h3{margin:16px 0 4px;font-size:17px;color:var(--acc)}
@@ -389,6 +391,7 @@ input[type=text]:focus{outline:none;border-color:var(--acc)}
 <div id="ov" hidden></div>
 <div id="logp" hidden>
 <div class="panel">
+<button class="xbtn" data-a="closelog" aria-label="Stäng"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
 <h2>Logg</h2>
 <p class="note">Senaste händelsen överst.</p>
 <ol id="logl" reversed></ol>
@@ -408,6 +411,7 @@ input[type=text]:focus{outline:none;border-color:var(--acc)}
 </div>
 <div id="rules" hidden>
 <div class="panel">
+<button class="xbtn" data-a="close" aria-label="Stäng"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
 <h2>Regler för Pöse</h2>
 <p>3–6 spelare, människor och bottar, en kortlek. Den som har kort kvar sist är Pöse. Den som tappar anslutningen eller lämnar under ett parti blir Pöse.</p>
 <h3>Styrning</h3>

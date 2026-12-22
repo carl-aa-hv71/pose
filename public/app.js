@@ -698,7 +698,11 @@ function doAct(a, el) {
     case 'chspa': return act({ t: 'chval', v: 'spa' });
   }
 }
-document.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (b) doAct(b.dataset.a, b); });
+document.addEventListener('click', e => {
+  // tryck utanför loggen eller reglerna stänger dem
+  if (e.target.id === 'logp' || e.target.id === 'rules') { e.target.hidden = true; return; }
+  const b = e.target.closest('[data-a]'); if (b) doAct(b.dataset.a, b);
+});
 
 // ---------------------------------------------------------------- start
 const hashCode = (location.hash || '').slice(1).toUpperCase();
