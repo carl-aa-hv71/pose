@@ -221,7 +221,7 @@ function flyIn(el, src) {
 }
 // Tungt kort (dam, kung, ess) som läggs i fas 1: kortet lyfts, smäller ned och dammet yr. Inte vid spä.
 const HEAVY = { 12: { s: 1.18, dust: 6, shake: 0, ring: 0, ms: 520 }, 13: { s: 1.35, dust: 11, shake: 3, ring: 1, ms: 620 }, 14: { s: 1.6, dust: 20, shake: 7, ring: 1, ms: 760 } };
-function slam(el, src, r) {
+function slam(el, src, r, noImpact) {
   const H = HEAVY[r];
   if (RM.matches || !el.animate) return;
   if (!H) return flyIn(el, src);
@@ -234,7 +234,7 @@ function slam(el, src, r) {
     { transform: `scale(${1 + (H.s - 1) * .08},${1 - (H.s - 1) * .08})`, offset: .87 },
     { transform: 'none', offset: 1 }
   ], { duration: H.ms, easing: 'linear' });
-  setTimeout(() => impact(el, H, r), H.ms * .8);
+  if (!noImpact) setTimeout(() => impact(el, H, r), H.ms * .8);
 }
 function impact(el, H, r) {
   const rc = el.getBoundingClientRect(), x = rc.left + rc.width / 2, y = rc.bottom - rc.height * .12;
@@ -419,14 +419,19 @@ function render() {
   if (board !== lastBoard) {
     lastBoard = board; $('board').innerHTML = board;
     const now = new Set();
+    // Fas 2: en stege på minst tre kort lagd från handen i ett drag smäller ned (inte när stegar byggs ihop på bordet).
+    const lad = ph === 2 && V.last && V.last.t === 'lade' && V.last.cards.length >= 3 ? V.last.cards.map(K) : [];
+    const lvl = lad.length <= 4 ? 12 : lad.length <= 6 ? 13 : 14, slammed = [];
     $('board').querySelectorAll('[data-pk]').forEach(el => {
       const k = ph + el.dataset.pk; now.add(k);
       if (seen.has(k)) return;
+      if (lad.includes(el.dataset.pk)) { slam(el, srcOf(el.dataset.pk), lvl, true); slammed.push(el); return; }
       const x = ph === 1 && el.classList.contains('pi') ? V.pot.find(x => K(x.c) === el.dataset.pk) : null;
       if (x && x.k !== 's' && x.c.r >= 12) slam(el.firstElementChild, srcOf(el.dataset.pk), x.c.r);
       else flyIn(el.classList.contains('pi') ? el.firstElementChild : el, srcOf(el.dataset.pk));
     });
     seen = now;
+    if (slammed.length && !RM.matches) setTimeout(() => impact(slammed[Math.floor(slammed.length / 2)].closest('.grp') || slammed[0], HEAVY[lvl], lvl), HEAVY[lvl].ms * .8);
   }
   const gone = ph !== 'end' ? ROOM.seats.findIndex((s, i) => i !== i0 && !s.bot && !s.online && !(V.out && V.out[i])) : -1;
   if (gone >= 0) sub = `${V.names[gone]} har tappat anslutningen. Kommer hen inte tillbaka inom ${ROOM.dropSec || 15} sekunder blir hen Pöse.`;
