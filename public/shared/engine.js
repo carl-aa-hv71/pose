@@ -325,16 +325,17 @@ export class Game {
   // ==================== FAS 2 ====================
   ord(c) { return (c.s === this.S.trumpSuit ? 4 : SU.indexOf(c.s)) * 20 + c.r; }
   sortH(h) {
-    // Färgerna ordnas så att två röda eller två svarta inte hamnar bredvid varandra när det går.
-    // Helst även trumf sist, men bara om det inte sätter två lika färger bredvid varandra.
+    // Trumf ligger alltid sist (längst till höger). Övriga färger ordnas så att två röda
+    // eller två svarta inte hamnar bredvid varandra, när det går.
     const T = this.S.trumpSuit, red = s => s === 'h' || s === 'd';
-    const have = SU.filter(s => h.some(c => c.s === s));
+    const rest = SU.filter(s => s !== T && h.some(c => c.s === s)), tail = h.some(c => c.s === T) ? [T] : [];
     const perms = a => a.length <= 1 ? [a] : a.flatMap((x, k) => perms([...a.slice(0, k), ...a.slice(k + 1)]).map(p => [x, ...p]));
-    let best = have, bc = 1e9;
-    for (const q of perms(have)) { let c = 0; for (let k = 1; k < q.length; k++) if (red(q[k]) === red(q[k - 1])) c += 10; if (have.includes(T) && q[q.length - 1] !== T) c += 1; if (c < bc) { bc = c; best = q; } }
+    let best = [...rest, ...tail], bc = 1e9;
+    for (const p of perms(rest)) { const q = [...p, ...tail]; let c = 0; for (let k = 1; k < q.length; k++) if (red(q[k]) === red(q[k - 1])) c++; if (c < bc) { bc = c; best = q; } }
     const pos = {}; best.forEach((s, k) => pos[s] = k);
     return h.sort((a, b) => (pos[a.s] - pos[b.s]) * 20 + a.r - b.r);
   }
+
   alive() { return this.S.players.map((p, i) => i).filter(i => !this.P(i).out); }
   nextA(i) { const n = this.S.n; for (let k = 1; k <= n; k++) { const j = (i + k) % n; if (!this.P(j).out) return j; } return -1; }
   top() { const t = this.S.table, p = t[t.length - 1]; return p ? p.cards[p.cards.length - 1] : null; }
