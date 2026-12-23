@@ -503,8 +503,10 @@ function tap(k) {
   if (V.phase === 2 && myTurn() && !V.turning) {
     if (!beats(c, topCard())) return;
     if (sel.includes(k)) {
-      // Tryck på ett markerat kort: behåll bara korten under det i stegen.
-      const keep = selCards().filter(x => x.s === c.s && x.r < c.r).map(K); sel.length = 0; sel.push(...keep);
+      // Tryck på ett markerat kort: det avmarkeras. Lägst i stegen: bara det kortet tas bort.
+      // Annars tas även korten ovanför bort, så att det som är kvar alltid är en hel stege.
+      const cs = selCards(), low = cs.every(x => x.r >= c.r);
+      const keep = cs.filter(x => low ? x.r > c.r : x.r < c.r).map(K); sel.length = 0; sel.push(...keep);
     } else if (isCand(c)) {
       // Kortet precis under eller över markeringen: lägg till det i stegen.
       sel.push(k);
@@ -532,7 +534,7 @@ function tapOrDouble(k) {
   if (lastTap.k === k && now - lastTap.t < 380) { lastTap = { k: null, t: 0 }; return spaTap(k); }
   lastTap = { k, t: now }; tap(k);
 }
-function dropCard(k) {
+function dropCard(k, keys = [k]) {
   const c = V.hand.find(x => K(x) === k); if (!c) return;
   if (V.phase === 1) {
     if (V.chq && V.chq.p === me()) { hint = 'Välj Lägg eller Spä för det chansade kortet först.'; return render(); }
@@ -541,7 +543,8 @@ function dropCard(k) {
     hint = 'Vänta på din tur, eller spä ett kort med samma valör som i potten.'; return render();
   }
   if (V.phase === 2 && myTurn() && !V.turning) {
-    let cs = selCards(); if (!cs.some(x => K(x) === k)) cs = [c];
+    // Spela exakt de kort som drogs.
+    const cs = keys.map(q => V.hand.find(x => K(x) === q)).filter(Boolean);
     if (validSel(cs)) { cs.forEach(x => addPending(K(x))); act({ t: 'lagg', ks: cs.map(K) }); sel.length = 0; return render(); }
     hint = cs.length > 1 ? 'Korten måste bilda en stege i samma färg.' : ct(c) + ' slår inte ' + ct(topCard()) + '.'; render();
   }
@@ -551,14 +554,18 @@ const H = $('hand');
 function endDrag(e, cancel) {
   if (!drag) return; const d = drag; drag = null;
   try { H.releasePointerCapture(d.id); } catch (_) {}
-  if (d.g) { d.g.remove(); $('room').classList.remove('drop'); if (!cancel && overTable(e)) { dropFrom = { k: d.k, x: e.clientX, y: e.clientY }; dropCard(d.k); } else render(); }
+  if (d.g) { d.g.remove(); $('room').classList.remove('drop'); if (!cancel && overTable(e)) { dropFrom = { k: d.k, x: e.clientX, y: e.clientY }; dropCard(d.k, d.keys); } else render(); }
   else if (!cancel) tapOrDouble(d.k);
 }
 H.addEventListener('pointerdown', e => {
   const el = e.target.closest('[data-k]'); if (!el || e.button > 0 || drag || !V) return;
   const k0 = el.dataset.k, c0 = V.hand.find(x => K(x) === k0);
   let keys = [k0], setSel = false;
-  if (V.phase === 2 && sel.length > 1 && sel.includes(k0)) keys = selCards().sort((a, b) => a.r - b.r).map(K);
+  // Finns en markering gäller den, även om bara ett kort är kvar. Tar man tag i ett grannkort följer det med.
+  if (V.phase === 2 && sel.includes(k0)) keys = selCards().sort((a, b) => a.r - b.r).map(K);
+  else if (V.phase === 2 && myTurn() && !V.turning && c0 && c0.s !== V.trumpSuit && isCand(c0)) {
+    keys = [...selCards(), c0].sort((a, b) => a.r - b.r).map(K); setSel = true;
+  }
   else if (V.phase === 2 && myTurn() && !V.turning && c0 && c0.s !== V.trumpSuit && beats(c0, topCard())) {
     // Dra ett kort som inte är trumf: hela stegen följer med, som när man trycker.
     keys = runOf(c0); setSel = keys.length > 1;
