@@ -539,8 +539,8 @@ function dropCard(k, keys = [k]) {
   if (V.phase === 1) {
     if (V.chq && V.chq.p === me()) { hint = 'Välj Lägg eller Spä för det chansade kortet först.'; return render(); }
     if (V.stage === 'play' && myTurn()) { addPending(k); sel.length = 0; act({ t: 'play', k }); return render(); }
-    if (canSpa(c)) { addPending(k); sel.length = 0; act({ t: 'spa', k }); return render(); }
-    hint = 'Vänta på din tur, eller spä ett kort med samma valör som i potten.'; return render();
+    // Spä görs bara med dubbeltryck, aldrig genom att dra.
+    hint = canSpa(c) ? 'Dubbeltryck på kortet för att spä.' : 'Vänta på din tur.'; return render();
   }
   if (V.phase === 2 && myTurn() && !V.turning) {
     // Spela exakt de kort som drogs.
