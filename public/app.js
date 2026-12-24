@@ -716,6 +716,29 @@ document.addEventListener('click', e => {
   const b = e.target.closest('[data-a]'); if (b) doAct(b.dataset.a, b);
 });
 
+// ---------------------------------------------------------------- jul: lätt snöfall
+(() => {
+  const cv = $('snow'); if (!cv || !document.body.classList.contains('jul') || RM.matches) return;
+  const cx = cv.getContext('2d'); let W = 0, H2 = 0, fl = [], last = 0;
+  const mk = top => { const z = Math.random(); return { x: Math.random() * W, y: top ? -5 : Math.random() * H2, r: .8 + z * 1.7, v: 14 + z * 26, a: .35 + z * .45, w: Math.random() * 6.3, s: .4 + Math.random() * .7 }; };
+  const size = () => {
+    const d = Math.min(2, devicePixelRatio || 1); W = innerWidth; H2 = innerHeight; cv.width = W * d; cv.height = H2 * d; cx.setTransform(d, 0, 0, d, 0, 0);
+    const n = Math.round(Math.min(90, W * H2 / 6500)); while (fl.length < n) fl.push(mk(false)); fl.length = n;
+  };
+  const step = t => {
+    requestAnimationFrame(step);
+    if (t - last < 30) return;   // ungefär 30 bilder i sekunden räcker och sparar batteri
+    const dt = Math.min(.1, (t - last) / 1000); last = t;
+    cx.clearRect(0, 0, W, H2); cx.fillStyle = '#fff';
+    for (let k = 0; k < fl.length; k++) {
+      const f = fl[k]; f.w += f.s * dt; f.y += f.v * dt; f.x += Math.sin(f.w) * 9 * dt;
+      if (f.y > H2 + 5) fl[k] = mk(true); else if (f.x < -5) f.x = W + 4; else if (f.x > W + 5) f.x = -4;
+      cx.globalAlpha = f.a; cx.beginPath(); cx.arc(f.x, f.y, f.r, 0, 6.3); cx.fill();
+    }
+  };
+  size(); addEventListener('resize', size); requestAnimationFrame(step);
+})();
+
 // ---------------------------------------------------------------- start
 const hashCode = (location.hash || '').slice(1).toUpperCase();
 if (/^[A-Z]{5}$/.test(hashCode)) {
