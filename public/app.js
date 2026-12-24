@@ -103,7 +103,14 @@ function sayMenu(open) {
   if (open) m.innerHTML = QUOTES.map((q, k) => quoteOk(k, V && V.phase) ? `<button data-a="q" data-q="${k}">${esc(q)}</button>` : '').join('');
 }
 document.addEventListener('pointerdown', e => { if (!$('saymenu').hidden && !e.target.closest('#saymenu,#saybtn')) sayMenu(false); });
-function alarm(t, s) { const el = $('alarm'); el.innerHTML = `<b>${esc(t)}</b><span>${esc(s)}</span>`; el.classList.remove('go'); void el.offsetWidth; el.classList.add('go'); }
+// Tillfälligt meddelande. Göms med en timer, inte när animationen är klar: med "Minska rörelse"
+// i telefonen spelas ingen animation, och då skulle meddelandet ligga kvar för alltid.
+function flash(el, html, ms) {
+  el.innerHTML = html; el.classList.remove('go'); void el.offsetWidth; el.classList.add('go');
+  clearTimeout(el._t); el._t = setTimeout(() => unflash(el), ms);
+}
+function unflash(el) { clearTimeout(el._t); el.classList.remove('go'); el.innerHTML = ''; }
+function alarm(t, s) { flash($('alarm'), `<b>${esc(t)}</b><span>${esc(s)}</span>`, 3600); }
 function toast(t, ms = 2600) { const el = $('toast'); el.textContent = t; clearTimeout(toast.h); toast.h = setTimeout(() => { el.textContent = ''; }, ms); }
 const send = m => conn && conn.send(m);
 const act = a => send({ t: 'act', a });
@@ -128,7 +135,7 @@ function onMsg(m) {
   if (m.t !== 'state') return;
   ROOM = m.room; $('homeerr').textContent = '';
   PV = V; V = m.game; gotAt = Date.now();
-  if (!V) { show('lobby'); renderLobby(); closeOverlays(); return; }
+  if (!V) { unflash($('ann')); unflash($('alarm')); show('lobby'); renderLobby(); closeOverlays(); return; }
   show('app');
   handleEvents(V.events || []);
   pending.clear();
@@ -188,8 +195,8 @@ $('lname').addEventListener('change', () => { const n = $('lname').value.trim().
 const sel = [], pending = new Set();
 // Kort som skickats till servern göms direkt. Svarar servern inte (draget avvisades) visas de igen.
 function addPending(k) { pending.add(k); setTimeout(() => { if (pending.delete(k) && V) render(); }, 1500); }
-let seen = new Set(), lastBoard = '', dropFrom = null, KS = 1, drag = null, autoKey = '';
-function resetView() { seen = new Set(); lastBoard = ''; sel.length = 0; pending.clear(); $('seats').innerHTML = ''; $('ann').classList.remove('go'); }
+let seatKey = '', seen = new Set(), lastBoard = '', dropFrom = null, KS = 1, drag = null, autoKey = '';
+function resetView() { seen = new Set(); lastBoard = ''; sel.length = 0; pending.clear(); $('seats').innerHTML = ''; seatKey = ''; lastStreak = null; unflash($('ann')); unflash($('alarm')); }
 
 const me = () => V.you;
 const nm = i => (i === me() ? 'Du' : V.names[i]);
@@ -274,9 +281,7 @@ function srcOf(k) {
   if (V.phase === 1) { const x = V.pot.find(x => K(x.c) === k); if (!x) return null; if (x.ch) return ptOf($('pile')) || ptOf($('board')); return seatPt(x.p); }
   const pl = V.table.find(pl => pl.cards.some(c => K(c) === k)); return pl ? seatPt(pl.p) : null;
 }
-$('ann').addEventListener('animationend', () => $('ann').classList.remove('go'));
-$('alarm').addEventListener('animationend', () => $('alarm').classList.remove('go'));
-function announce(t) { const a = $('ann'); a.textContent = t; a.classList.remove('go'); void a.offsetWidth; a.classList.add('go'); }
+function announce(t) { flash($('ann'), t, 3000); }
 
 function handleEvents(evs) {
   for (const e of evs) {
@@ -285,7 +290,7 @@ function handleEvents(evs) {
     else if (e.t === 'gone') flyOut([...$('board').querySelectorAll('.grp .card')], ptOf($('gone').querySelector('.gst')) || { x: innerWidth + 80, y: innerHeight / 2 });
     else if (e.t === 'trump') {
       const el = $('pile').querySelector('.card'); if (el) { el.classList.add('gold'); flyOut([el], seatPt(e.p)); }
-      announce(e.p === me() ? 'Du tog trumfkortet!' : V.names[e.p] + ' tog trumfkortet!');
+      announce(e.p === me() ? 'Du tog trumfkortet!' : esc(V.names[e.p]) + ' tog trumfkortet!');
     } else if (e.t === 'spa') bubble(e.p, 'Spär ' + ({ 11: 'en knekt', 12: 'en dam', 13: 'en kung', 14: 'ett ess' }[e.r] || `en ${e.r}a`));
     else if (e.t === 'out') toast((e.p === me() ? 'Du' : V.names[e.p]) + ' gick ut!');
   }
@@ -373,7 +378,11 @@ function render() {
   // platser
   const S = $('seats'), opp = n - 1, small = opp > 5;
   $('room').classList.toggle('many', small); $('room').classList.toggle('p1', ph === 1);
-  if (S.childElementCount !== opp) S.innerHTML = Array.from({ length: opp }, (_, r) => `<div class="seat" id="seat-${(i0 + r + 1) % n}"></div>`).join('');
+  // Byggs om även när antalet är detsamma men min plats har ändrats (t.ex. en bott har tagits bort).
+  if (seatKey !== i0 + '/' + n) { seatKey = i0 + '/' + n; S.innerHTML = Array.from({ length: opp }, (_, r) => `<div class="seat" id="seat-${(i0 + r + 1) % n}"></div>`).join(''); }
+  // Inget från förra partiet får synas i ett nytt.
+  if (ph !== 1 || V.trumpSeat < 0) unflash($('ann'));
+  if (ph !== 'end') unflash($('alarm'));
   for (let r = 1; r <= opp; r++) {
     const i = (i0 + r) % n, el = $('seat-' + i), p = seatPos(r, opp);
     el.style.left = p.x + 'px'; el.style.top = p.y + 'px';
